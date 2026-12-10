@@ -5,17 +5,26 @@ import urllib.request
 from bs4 import BeautifulSoup
 
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "Referer": "https://music.bugs.co.kr/",
+    "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7",
 }
 
 CHART_URL = "https://music.bugs.co.kr/chart/track/day/total"
 TRACK_URL = "https://music.bugs.co.kr/track/{track_id}"
 
 
-def fetch_html(url):
-    req = urllib.request.Request(url, headers=HEADERS)
-    with urllib.request.urlopen(req, timeout=15) as res:
-        return res.read().decode("utf-8", errors="ignore")
+def fetch_html(url, retries=3):
+    last_err = None
+    for attempt in range(1, retries + 1):
+        try:
+            req = urllib.request.Request(url, headers=HEADERS)
+            with urllib.request.urlopen(req, timeout=20) as res:
+                return res.read().decode("utf-8", errors="ignore")
+        except Exception as e:
+            last_err = e
+            time.sleep(1.5 * attempt)
+    raise last_err
 
 
 def get_initial_hint(title):
@@ -45,13 +54,9 @@ def clean_lyrics_snippet(raw_lyrics, title):
     if not filtered:
         return ""
 
-    title_clean = re.sub(r"\s+", "", title).lower()
     candidates = []
     for i in range(len(filtered) - 1):
-        pair = f"{filtered[i]} {filtered[i + 1]}"
-        pair_clean = re.sub(r"\s+", "", pair).lower()
-        if title_clean and title_clean not in pair_clean:
-            candidates.append(pair)
+        candidates.append(f"{filtered[i]} {filtered[i + 1]}")
 
     if candidates:
         return candidates[len(candidates) // 3]
@@ -78,7 +83,7 @@ def main():
     songs = []
 
     for row in rows:
-        if len(songs) >= 100:
+        if len(songs) >= 50:
             break
 
         track_id = row.get("trackid")
@@ -106,11 +111,11 @@ def main():
                 "hint": f"초성: {get_initial_hint(clean_title)} / 가수: {artist}"
             })
             print(f"[수집 완료] {clean_title} - {artist}")
-            time.sleep(0.4)
+            time.sleep(0.8)
         except Exception as e:
             print(f"[건너뜀] {title} ({e})")
 
-    if len(songs) < 10:
+    if len(songs) < 5:
         raise RuntimeError(f"수집된 곡 수가 너무 적습니다 ({len(songs)}곡). 기존 데이터를 보호하기 위해 종료합니다.")
 
     with open("songs.json", "w", encoding="utf-8") as f:
