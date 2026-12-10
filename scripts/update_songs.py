@@ -78,7 +78,7 @@ def main():
     songs = []
 
     for row in rows:
-        if len(songs) >= 50:
+        if len(songs) >= 100:
             break
 
         track_id = row.get("trackid")
