@@ -40,7 +40,7 @@ def clean_lyrics_snippet(raw_lyrics, title):
     lines = [line.strip() for line in raw_lyrics.splitlines() if line.strip()]
     filtered = [
         line for line in lines
-        if len(line) >= 6 and not re.match(r"^[\(\[\{].*[\)\]\}]$", line)
+        if len(line) >= 3 and not re.match(r"^[\(\[\{].*[\)\]\}]$", line)
     ]
     if not filtered:
         return ""
