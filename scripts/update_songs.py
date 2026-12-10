@@ -7,32 +7,39 @@ from bs4 import BeautifulSoup
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "Referer": "https://music.bugs.co.kr/",
     "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7",
 }
 
-TJ_POPULAR_URL = "https://www.tjmedia.com/tjsong/song_monthPopular.asp"
-KY_POPULAR_URL = "https://kysing.kr/popular/"
+TARGET_SONG_COUNT = 100
 BUGS_SEARCH_URL = "https://music.bugs.co.kr/search/track?q={query}"
 BUGS_TRACK_URL = "https://music.bugs.co.kr/track/{track_id}"
 
+KARAOKE_QUERIES = [
+    "노래방 발라드",
+    "노래방 인기곡",
+    "남자 노래방 애창곡",
+    "여자 노래방 애창곡",
+    "밴드 노래방",
+    "OST 발라드",
+    "이별 발라드",
+    "감성 발라드",
+    "락 발라드",
+    "추억의 노래방",
+    "인기 발라드",
+    "2000년대 발라드",
+    "2010년대 발라드",
+    "인디 밴드 노래"
+]
 
-def fetch_html(url, referer="", retries=3):
+
+def fetch_html(url, retries=3):
     last_err = None
-    req_headers = dict(HEADERS)
-    if referer:
-        req_headers["Referer"] = referer
-
     for attempt in range(1, retries + 1):
         try:
-            req = urllib.request.Request(url, headers=req_headers)
+            req = urllib.request.Request(url, headers=HEADERS)
             with urllib.request.urlopen(req, timeout=20) as res:
-                raw = res.read()
-                for enc in ("utf-8", "euc-kr", "cp949"):
-                    try:
-                        return raw.decode(enc)
-                    except UnicodeDecodeError:
-                        continue
-                return raw.decode("utf-8", errors="ignore")
+                return res.read().decode("utf-8", errors="ignore")
         except Exception as e:
             last_err = e
             time.sleep(1.5 * attempt)
@@ -83,111 +90,70 @@ def clean_lyrics_snippet(raw_lyrics):
     return filtered[0]
 
 
-def fetch_tj_chart(limit=80):
-    tracks = []
-    seen = set()
-    try:
-        html = fetch_html(TJ_POPULAR_URL, referer="https://www.tjmedia.com/")
-        soup = BeautifulSoup(html, "html.parser")
-        for tr in soup.select("table tr"):
-            tds = tr.find_all("td")
-            if len(tds) < 4:
-                continue
-            texts = [td.get_text(" ", strip=True) for td in tds]
-            if not texts[0].isdigit():
-                continue
-
-            raw_title = texts[2]
-            raw_artist = texts[3]
-            clean_title = re.sub(r"\s*\(.*?\)\s*", "", raw_title).strip() or raw_title
-            clean_artist = re.sub(r"\s*\(.*?\)\s*", "", raw_artist).strip() or raw_artist
-
-            key = f"{clean_title.lower()}::{clean_artist.lower()}"
-            if clean_title and clean_artist and key not in seen:
-                seen.add(key)
-                tracks.append((clean_title, clean_artist))
-                if len(tracks) >= limit:
-                    break
-    except Exception as e:
-        print(f"[TJ 수집 건너뜀] {e}")
-    return tracks
-
-
-def fetch_ky_chart(limit=80):
-    tracks = []
-    seen = set()
-    try:
-        html = fetch_html(KY_POPULAR_URL, referer="https://kysing.kr/")
-        soup = BeautifulSoup(html, "html.parser")
-        for row in soup.select("ul.popular_chart_list li, table tr"):
-            title_el = row.select_one(".tit, td.tit")
-            artist_el = row.select_one(".singer, td.singer")
-            if not title_el or not artist_el:
-                continue
-            raw_title = title_el.get_text(" ", strip=True)
-            raw_artist = artist_el.get_text(" ", strip=True)
-            clean_title = re.sub(r"\s*\(.*?\)\s*", "", raw_title).strip() or raw_title
-            clean_artist = re.sub(r"\s*\(.*?\)\s*", "", raw_artist).strip() or raw_artist
-
-            key = f"{clean_title.lower()}::{clean_artist.lower()}"
-            if clean_title and clean_artist and key not in seen:
-                seen.add(key)
-                tracks.append((clean_title, clean_artist))
-                if len(tracks) >= limit:
-                    break
-    except Exception as e:
-        print(f"[금영 수집 건너뜀] {e}")
-    return tracks
-
-
-def search_bugs_lyrics(title, artist):
-    query = urllib.parse.quote(f"{title} {artist}")
-    search_html = fetch_html(BUGS_SEARCH_URL.format(query=query), referer="https://music.bugs.co.kr/")
-    soup = BeautifulSoup(search_html, "html.parser")
-
-    first_row = soup.select_one("table.list.trackList tbody tr[trackid]")
-    if not first_row:
-        return None, ""
-
-    track_id = first_row.get("trackid")
-    track_html = fetch_html(BUGS_TRACK_URL.format(track_id=track_id), referer="https://music.bugs.co.kr/")
-    track_soup = BeautifulSoup(track_html, "html.parser")
-    lyrics_box = track_soup.select_one("div.lyricsContainer xmp")
+def fetch_track_lyrics(track_id):
+    html = fetch_html(BUGS_TRACK_URL.format(track_id=track_id))
+    soup = BeautifulSoup(html, "html.parser")
+    lyrics_box = soup.select_one("div.lyricsContainer xmp")
     if not lyrics_box:
-        return track_id, ""
+        return ""
+    return lyrics_box.get_text("\n").strip()
 
-    return track_id, lyrics_box.get_text("\n").strip()
+
+def collect_candidate_tracks():
+    candidates = []
+    seen_ids = set()
+    seen_titles = set()
+
+    for q in KARAOKE_QUERIES:
+        try:
+            url = BUGS_SEARCH_URL.format(query=urllib.parse.quote(q))
+            html = fetch_html(url)
+            soup = BeautifulSoup(html, "html.parser")
+            rows = soup.select("table.list.trackList tbody tr[trackid]")
+
+            for row in rows[:25]:
+                track_id = str(row.get("trackid") or "").strip()
+                title_el = row.select_one("p.title a")
+                artist_el = row.select_one("p.artist a")
+                if not track_id or not title_el or not artist_el:
+                    continue
+
+                raw_title = title_el.get_text(strip=True)
+                artist = artist_el.get_text(strip=True)
+                clean_title = re.sub(r"\s*\(.*?\)\s*", "", raw_title).strip() or raw_title
+
+                norm_key = f"{clean_title.lower()}::{artist.lower()}"
+                if track_id in seen_ids or norm_key in seen_titles:
+                    continue
+
+                seen_ids.add(track_id)
+                seen_titles.add(norm_key)
+                candidates.append((track_id, clean_title, artist))
+            time.sleep(0.4)
+        except Exception as e:
+            print(f"[검색 건너뜀] {q} ({e})")
+
+    return candidates
 
 
 def main():
-    print("노래방 인기차트 수집 시작...")
-    karaoke_tracks = fetch_tj_chart(limit=80)
-    print(f"TJ 차트 추출: {len(karaoke_tracks)}곡")
-
-    if len(karaoke_tracks) < 20:
-        print("TJ 추출 곡 수가 적어 금영 노래방 인기차트를 추가로 수집합니다...")
-        seen = {f"{t.lower()}::{a.lower()}" for t, a in karaoke_tracks}
-        for t, a in fetch_ky_chart(limit=80):
-            key = f"{t.lower()}::{a.lower()}"
-            if key not in seen:
-                seen.add(key)
-                karaoke_tracks.append((t, a))
-
-    print(f"총 후보 곡 수: {len(karaoke_tracks)}곡")
+    print(f"노래방 애창/대중곡 후보 수집 시작 (목표 {TARGET_SONG_COUNT}곡)...")
+    candidates = collect_candidate_tracks()
+    print(f"후보 곡 {len(candidates)}곡 확보")
 
     songs = []
-    for title, artist in karaoke_tracks:
-        if len(songs) >= 50:
+    for track_id, title, artist in candidates:
+        if len(songs) >= TARGET_SONG_COUNT:
             break
         try:
-            track_id, raw_lyrics = search_bugs_lyrics(title, artist)
+            raw_lyrics = fetch_track_lyrics(track_id)
             snippet = clean_lyrics_snippet(raw_lyrics)
             if not snippet:
                 continue
 
             cho_pattern, title_len = mask_title_hint(title)
             songs.append({
-                "id": f"karaoke_{track_id or len(songs)+1}",
+                "id": f"bugs_{track_id}",
                 "title": title,
                 "artist": artist,
                 "lyrics": snippet,
@@ -195,8 +161,8 @@ def main():
                 "title_len": title_len,
                 "hint": f"가수: {artist} / 제목 길이: {title_len}자"
             })
-            print(f"[수집 완료] {title} - {artist}")
-            time.sleep(0.7)
+            print(f"[수집 완료 ({len(songs)}/{TARGET_SONG_COUNT})] {title} - {artist}")
+            time.sleep(0.35)
         except Exception as e:
             print(f"[건너뜀] {title} - {artist} ({e})")
 
@@ -206,7 +172,7 @@ def main():
     with open("songs.json", "w", encoding="utf-8") as f:
         json.dump(songs, f, ensure_ascii=False, indent=2)
 
-    print(f"총 {len(songs)}곡 노래방 인기차트 기반 songs.json 업데이트 완료!")
+    print(f"총 {len(songs)}곡 songs.json 업데이트 완료!")
 
 
 if __name__ == "__main__":
