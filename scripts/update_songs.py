@@ -1,1 +1,123 @@
+import json
+import re
+import time
+import urllib.request
+from bs4 import BeautifulSoup
 
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+}
+
+CHART_URL = "https://music.bugs.co.kr/chart/track/day/total"
+TRACK_URL = "https://music.bugs.co.kr/track/{track_id}"
+
+
+def fetch_html(url):
+    req = urllib.request.Request(url, headers=HEADERS)
+    with urllib.request.urlopen(req, timeout=15) as res:
+        return res.read().decode("utf-8", errors="ignore")
+
+
+def get_initial_hint(title):
+    cho_list = [
+        "ㄱ", "ㄲ", "ㄴ", "ㄷ", "ㄸ", "ㄹ", "ㅁ", "ㅂ", "ㅃ",
+        "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅉ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"
+    ]
+    result = []
+    for ch in title:
+        code = ord(ch)
+        if 0xAC00 <= code <= 0xD7A3:
+            cho_idx = (code - 0xAC00) // 588
+            result.append(cho_list[cho_idx])
+        elif ch == " ":
+            result.append(" ")
+        else:
+            result.append(ch)
+    return "".join(result)
+
+
+def clean_lyrics_snippet(raw_lyrics, title):
+    lines = [line.strip() for line in raw_lyrics.splitlines() if line.strip()]
+    filtered = [
+        line for line in lines
+        if len(line) >= 6 and not re.match(r"^[\(\[\{].*[\)\]\}]$", line)
+    ]
+    if not filtered:
+        return ""
+
+    title_clean = re.sub(r"\s+", "", title).lower()
+    candidates = []
+    for i in range(len(filtered) - 1):
+        pair = f"{filtered[i]} {filtered[i + 1]}"
+        pair_clean = re.sub(r"\s+", "", pair).lower()
+        if title_clean and title_clean not in pair_clean:
+            candidates.append(pair)
+
+    if candidates:
+        return candidates[len(candidates) // 3]
+    if len(filtered) >= 2:
+        return f"{filtered[0]} {filtered[1]}"
+    return filtered[0]
+
+
+def fetch_track_lyrics(track_id):
+    html = fetch_html(TRACK_URL.format(track_id=track_id))
+    soup = BeautifulSoup(html, "html.parser")
+    lyrics_box = soup.select_one("div.lyricsContainer xmp")
+    if not lyrics_box:
+        return ""
+    return lyrics_box.get_text("\n").strip()
+
+
+def main():
+    print("차트 페이지 수집 시작...")
+    chart_html = fetch_html(CHART_URL)
+    soup = BeautifulSoup(chart_html, "html.parser")
+
+    rows = soup.select("table.list.trackList tbody tr")
+    songs = []
+
+    for row in rows:
+        if len(songs) >= 50:
+            break
+
+        track_id = row.get("trackid")
+        title_el = row.select_one("p.title a")
+        artist_el = row.select_one("p.artist a")
+
+        if not track_id or not title_el or not artist_el:
+            continue
+
+        title = title_el.get_text(strip=True)
+        artist = artist_el.get_text(strip=True)
+        clean_title = re.sub(r"\s*\(.*?\)\s*", "", title).strip() or title
+
+        try:
+            raw_lyrics = fetch_track_lyrics(track_id)
+            snippet = clean_lyrics_snippet(raw_lyrics, clean_title)
+            if not snippet:
+                continue
+
+            songs.append({
+                "id": f"bugs_{track_id}",
+                "title": clean_title,
+                "artist": artist,
+                "lyrics": snippet,
+                "hint": f"초성: {get_initial_hint(clean_title)} / 가수: {artist}"
+            })
+            print(f"[수집 완료] {clean_title} - {artist}")
+            time.sleep(0.4)
+        except Exception as e:
+            print(f"[건너뜀] {title} ({e})")
+
+    if len(songs) < 10:
+        raise RuntimeError(f"수집된 곡 수가 너무 적습니다 ({len(songs)}곡). 기존 데이터를 보호하기 위해 종료합니다.")
+
+    with open("songs.json", "w", encoding="utf-8") as f:
+        json.dump(songs, f, ensure_ascii=False, indent=2)
+
+    print(f"총 {len(songs)}곡 songs.json 업데이트 완료!")
+
+
+if __name__ == "__main__":
+    main()
