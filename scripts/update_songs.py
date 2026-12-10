@@ -1,6 +1,8 @@
 import json
+import os
 import re
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from bs4 import BeautifulSoup
@@ -23,13 +25,7 @@ KARAOKE_QUERIES = [
     "밴드 노래방",
     "OST 발라드",
     "이별 발라드",
-    "감성 발라드",
-    "락 발라드",
     "추억의 노래방",
-    "인기 발라드",
-    "2000년대 발라드",
-    "2010년대 발라드",
-    "인디 밴드 노래"
 ]
 
 
@@ -40,9 +36,17 @@ def fetch_html(url, retries=3):
             req = urllib.request.Request(url, headers=HEADERS)
             with urllib.request.urlopen(req, timeout=20) as res:
                 return res.read().decode("utf-8", errors="ignore")
+        except urllib.error.HTTPError as e:
+            last_err = e
+            if e.code == 429:
+                wait_sec = 6 * (2 ** (attempt - 1))
+                print(f"[429 제한] {wait_sec}초 대기 후 재시도 ({attempt}/{retries})...")
+                time.sleep(wait_sec)
+            else:
+                time.sleep(2.0 * attempt)
         except Exception as e:
             last_err = e
-            time.sleep(1.5 * attempt)
+            time.sleep(2.0 * attempt)
     raise last_err
 
 
@@ -99,6 +103,17 @@ def fetch_track_lyrics(track_id):
     return lyrics_box.get_text("\n").strip()
 
 
+def load_existing_songs():
+    if not os.path.exists("songs.json"):
+        return []
+    try:
+        with open("songs.json", "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
 def collect_candidate_tracks():
     candidates = []
     seen_ids = set()
@@ -111,7 +126,7 @@ def collect_candidate_tracks():
             soup = BeautifulSoup(html, "html.parser")
             rows = soup.select("table.list.trackList tbody tr[trackid]")
 
-            for row in rows[:25]:
+            for row in rows[:20]:
                 track_id = str(row.get("trackid") or "").strip()
                 title_el = row.select_one("p.title a")
                 artist_el = row.select_one("p.artist a")
@@ -129,19 +144,23 @@ def collect_candidate_tracks():
                 seen_ids.add(track_id)
                 seen_titles.add(norm_key)
                 candidates.append((track_id, clean_title, artist))
-            time.sleep(0.4)
+            time.sleep(2.0)
         except Exception as e:
             print(f"[검색 건너뜀] {q} ({e})")
+            time.sleep(3.0)
 
     return candidates
 
 
 def main():
     print(f"노래방 애창/대중곡 후보 수집 시작 (목표 {TARGET_SONG_COUNT}곡)...")
+    existing_songs = load_existing_songs()
     candidates = collect_candidate_tracks()
     print(f"후보 곡 {len(candidates)}곡 확보")
 
     songs = []
+    used_keys = set()
+
     for track_id, title, artist in candidates:
         if len(songs) >= TARGET_SONG_COUNT:
             break
@@ -150,6 +169,11 @@ def main():
             snippet = clean_lyrics_snippet(raw_lyrics)
             if not snippet:
                 continue
+
+            norm_key = f"{title.lower()}::{artist.lower()}"
+            if norm_key in used_keys:
+                continue
+            used_keys.add(norm_key)
 
             cho_pattern, title_len = mask_title_hint(title)
             songs.append({
@@ -162,9 +186,23 @@ def main():
                 "hint": f"가수: {artist} / 제목 길이: {title_len}자"
             })
             print(f"[수집 완료 ({len(songs)}/{TARGET_SONG_COUNT})] {title} - {artist}")
-            time.sleep(0.35)
+            time.sleep(1.5)
         except Exception as e:
             print(f"[건너뜀] {title} - {artist} ({e})")
+            time.sleep(2.0)
+
+    # 새 수집이 100곡에 못 미치면 기존 songs.json에서 중복 없이 보충
+    if len(songs) < TARGET_SONG_COUNT and existing_songs:
+        for old_song in existing_songs:
+            if len(songs) >= TARGET_SONG_COUNT:
+                break
+            old_title = str(old_song.get("title") or "").strip()
+            old_artist = str(old_song.get("artist") or "").strip()
+            norm_key = f"{old_title.lower()}::{old_artist.lower()}"
+            if not old_title or norm_key in used_keys:
+                continue
+            used_keys.add(norm_key)
+            songs.append(old_song)
 
     if len(songs) < 10:
         raise RuntimeError(f"수집된 곡 수가 너무 적습니다 ({len(songs)}곡). 기존 데이터를 보호합니다.")
