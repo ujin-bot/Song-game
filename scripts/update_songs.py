@@ -27,22 +27,28 @@ def fetch_html(url, retries=3):
     raise last_err
 
 
-def get_initial_hint(title):
+def mask_title_hint(title):
     cho_list = [
         "ㄱ", "ㄲ", "ㄴ", "ㄷ", "ㄸ", "ㄹ", "ㅁ", "ㅂ", "ㅃ",
         "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅉ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"
     ]
-    result = []
+    cho_chars = []
+    non_space_count = 0
+
     for ch in title:
+        if ch.isspace():
+            continue
+        non_space_count += 1
         code = ord(ch)
         if 0xAC00 <= code <= 0xD7A3:
             cho_idx = (code - 0xAC00) // 588
-            result.append(cho_list[cho_idx])
-        elif ch == " ":
-            result.append(" ")
+            cho_chars.append(cho_list[cho_idx])
+        elif ch in cho_list:
+            cho_chars.append(ch)
         else:
-            result.append(ch)
-    return "".join(result)
+            cho_chars.append("□")
+
+    return "".join(cho_chars), non_space_count
 
 
 def clean_lyrics_snippet(raw_lyrics, title):
@@ -103,12 +109,15 @@ def main():
             if not snippet:
                 continue
 
+            cho_pattern, title_len = mask_title_hint(clean_title)
             songs.append({
                 "id": f"bugs_{track_id}",
                 "title": clean_title,
                 "artist": artist,
                 "lyrics": snippet,
-                "hint": f"초성: {get_initial_hint(clean_title)} / 가수: {artist}"
+                "cho": cho_pattern,
+                "title_len": title_len,
+                "hint": f"가수: {artist} / 제목 길이: {title_len}자"
             })
             print(f"[수집 완료] {clean_title} - {artist}")
             time.sleep(0.8)
