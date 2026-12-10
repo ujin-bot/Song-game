@@ -131,5 +131,19 @@
     "artist": "ATEEZ(에이티즈)",
     "lyrics": "또 다음 Location 못해 rotation Line up 꼭대기에 A를 mention",
     "hint": "초성: Drip / 가수: ATEEZ(에이티즈)"
+  },
+  {
+    "id": "bugs_6197438",
+    "title": "Drowning",
+    "artist": "WOODZ",
+    "lyrics": "You’re taking my life from me 다 알면서 눈 감은 넌 왜",
+    "hint": "초성: Drowning / 가수: WOODZ"
+  },
+  {
+    "id": "bugs_6455645",
+    "title": "REDRED",
+    "artist": "CORTIS (코르티스)",
+    "lyrics": "거리서 돌다가 돌아가 studio Cookin up til we get stinky",
+    "hint": "초성: REDRED / 가수: CORTIS (코르티스)"
   }
 ]
