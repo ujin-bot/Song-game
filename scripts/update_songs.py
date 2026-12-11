@@ -70,49 +70,82 @@ def clean_lyrics_snippet(raw_lyrics):
     return lines[0]
 
 
+def extract_tracks_from_json_obj(obj, out_list):
+    if isinstance(obj, dict):
+        # 흔한 TJ/음원 API 키 조합 탐색
+        title_keys = ["songTitle", "title", "SONG_TITLE", "TITLE", "pro", "songName"]
+        artist_keys = ["singer", "artist", "SINGER", "ARTIST", "artistName", "singerName"]
+        t_val = next((obj[k] for k in title_keys if k in obj and isinstance(obj[k], str)), None)
+        a_val = next((obj[k] for k in artist_keys if k in obj and isinstance(obj[k], str)), None)
+        if t_val and a_val:
+            out_list.append((normalize_meta(t_val), normalize_meta(a_val)))
+        for v in obj.values():
+            extract_tracks_from_json_obj(v, out_list)
+    elif isinstance(obj, list):
+        for item in obj:
+            extract_tracks_from_json_obj(item, out_list)
+
+
 def scrape_tj_with_browser():
     tracks = []
     seen = set()
+    intercepted = []
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         context = browser.new_context(
             user_agent=HEADERS["User-Agent"],
             locale="ko-KR",
+            viewport={"width": 1280, "height": 900},
         )
         page = context.new_page()
 
+        def handle_response(res):
+            try:
+                ct = res.headers.get("content-type", "")
+                if "json" in ct or "javascript" in ct or "text/plain" in ct:
+                    if "tjmedia" in res.url:
+                        body = res.text()
+                        if body.strip().startswith(("{", "[")):
+                            data = json.loads(body)
+                            extract_tracks_from_json_obj(data, intercepted)
+            except Exception:
+                pass
+
+        page.on("response", handle_response)
+
         for label, url in TJ_URLS:
             try:
-                print(f"[{label}] 브라우저 접속 중: {url}")
-                page.goto(url, wait_until="networkidle", timeout=30000)
-                page.wait_for_timeout(2500)
+                print(f"[{label}] 접속 중: {url}")
+                page.goto(url, wait_until="domcontentloaded", timeout=30000)
+                page.wait_for_timeout(4000)
 
-                html = page.content()
-                soup = BeautifulSoup(html, "html.parser")
+                page_title = page.title()
+                body_text = page.inner_text("body")
+                lines = [ln.strip() for ln in body_text.splitlines() if ln.strip()]
+                print(f"[{label}] 페이지 제목: {page_title} / 텍스트 줄 수: {len(lines)}")
+                print(f"[{label}] 본문 샘플: {' | '.join(lines[:12])}")
 
                 count_before = len(tracks)
-                rows = soup.select("table tbody tr, table tr, ul li")
-                for row in rows:
-                    cells = row.find_all(["td", "div", "p", "span"], recursive=False)
-                    texts = [c.get_text(" ", strip=True) for c in cells if c.get_text(strip=True)]
-                    if len(texts) < 3:
-                        continue
 
-                    if not any(t.isdigit() and 1 <= int(t) <= 100 for t in texts[:2]):
-                        continue
-
-                    raw_title = texts[-2]
-                    raw_artist = texts[-1]
-                    title = normalize_meta(raw_title)
-                    artist = normalize_meta(raw_artist)
-
-                    key = f"{title.lower()}::{artist.lower()}"
-                    if title and artist and not title.isdigit() and key not in seen:
+                # 1) 가로챈 JSON API 응답에서 추가
+                for t, a in intercepted:
+                    key = f"{t.lower()}::{a.lower()}"
+                    if t and a and not t.isdigit() and key not in seen:
                         seen.add(key)
-                        tracks.append((title, artist))
+                        tracks.append((t, a))
 
-                print(f"[{label}] {len(tracks) - count_before}곡 추출 완료")
+                # 2) 화면에 렌더링된 텍스트 줄 패턴(순위 -> 곡번호 -> 제목 -> 가수) 파싱
+                for i in range(len(lines) - 3):
+                    if lines[i].isdigit() and 1 <= int(lines[i]) <= 100 and lines[i + 1].isdigit():
+                        t = normalize_meta(lines[i + 2])
+                        a = normalize_meta(lines[i + 3])
+                        key = f"{t.lower()}::{a.lower()}"
+                        if t and a and not t.isdigit() and key not in seen:
+                            seen.add(key)
+                            tracks.append((t, a))
+
+                print(f"[{label}] {len(tracks) - count_before}곡 추출")
             except Exception as e:
                 print(f"[{label} 오류] {e}")
 
@@ -166,7 +199,7 @@ def load_cache():
 
 
 def main():
-    print("TJ 노래방 인기차트(TOP100 + HOT100) 브라우저 수집 시작...")
+    print("TJ 노래방 인기차트 브라우저 수집 시작...")
     existing_list, cache_map = load_cache()
     tj_tracks = scrape_tj_with_browser()
     print(f"총 {len(tj_tracks)}곡 TJ 차트 후보 확보")
