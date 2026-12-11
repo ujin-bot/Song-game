@@ -1,5 +1,383 @@
 [
   {
+    "id": "lrc_40676374",
+    "title": "NEON​",
+    "artist": "A2O LITE",
+    "lyrics": "Flashing neon, yeah (별 같아) Flashing neon, yeah (neon)",
+    "cho": "□□□□□",
+    "title_len": 5,
+    "hint": "가수: A2O LITE / 제목 길이: 5자"
+  },
+  {
+    "id": "lrc_33218860",
+    "title": "抜錨",
+    "artist": "ナナホシ管弦楽団",
+    "lyrics": "それでも赤い糸　結ゆわえているのでしょう 底知れぬものだけに　怯えるのではないでしょう",
+    "cho": "□□",
+    "title_len": 2,
+    "hint": "가수: ナナホシ管弦楽団 / 제목 길이: 2자"
+  },
+  {
+    "id": "lrc_41079041",
+    "title": "​With",
+    "artist": "RESCENE",
+    "lyrics": "Nobody else but you 파도치는 목소리로",
+    "cho": "□□□□□",
+    "title_len": 5,
+    "hint": "가수: RESCENE / 제목 길이: 5자"
+  },
+  {
+    "id": "lrc_35085038",
+    "title": "MV",
+    "artist": "​사쿠란보",
+    "lyrics": "胸に残り離れない 苦いレモンの匂い 雨が降り止むまでは帰れない",
+    "cho": "□□",
+    "title_len": 2,
+    "hint": "가수: ​사쿠란보 / 제목 길이: 2자"
+  },
+  {
+    "id": "lrc_30282521",
+    "title": "愛して愛して愛して",
+    "artist": "きくお​",
+    "lyrics": "愛して 愛して 愛して もっともっと 愛して 愛して 狂おしいほどに",
+    "cho": "□□□□□□□□□",
+    "title_len": 9,
+    "hint": "가수: きくお​ / 제목 길이: 9자"
+  },
+  {
+    "id": "lrc_30838363",
+    "title": "オーバーライド",
+    "artist": "吉田夜世",
+    "lyrics": "半端な生命の関数を 少々ここらでオーバーライド",
+    "cho": "□□□□□□□",
+    "title_len": 7,
+    "hint": "가수: 吉田夜世 / 제목 길이: 7자"
+  },
+  {
+    "id": "lrc_14965311",
+    "title": "MR",
+    "artist": "​생각을 멈추다 보면",
+    "lyrics": "Low-low-low-lonely) It's too much, here",
+    "cho": "□□",
+    "title_len": 2,
+    "hint": "가수: ​생각을 멈추다 보면 / 제목 길이: 2자"
+  },
+  {
+    "id": "lrc_16315308",
+    "title": "​テオ",
+    "artist": "Omoi",
+    "lyrics": "そっと 傷ついた夜を呼び出してみる",
+    "cho": "□□□",
+    "title_len": 3,
+    "hint": "가수: Omoi / 제목 길이: 3자"
+  },
+  {
+    "id": "lrc_40413439",
+    "title": "​기립​",
+    "artist": "빅뱅​",
+    "lyrics": "Take a bow All night long",
+    "cho": "□ㄱㄹ□",
+    "title_len": 4,
+    "hint": "가수: 빅뱅​ / 제목 길이: 4자"
+  },
+  {
+    "id": "lrc_23127273",
+    "title": "​Angel Bite​",
+    "artist": "​투모로우바이투게더",
+    "lyrics": "Flavour, flavour, flavour Flavour, flavour, flavour",
+    "cho": "□□□□□□□□□□□",
+    "title_len": 11,
+    "hint": "가수: ​투모로우바이투게더 / 제목 길이: 11자"
+  },
+  {
+    "id": "lrc_23672655",
+    "title": "​Looks Can Kill​",
+    "artist": "IVE",
+    "lyrics": "That I've got under mine Perfect hips and perfect lips",
+    "cho": "□□□□□□□□□□□□□□",
+    "title_len": 14,
+    "hint": "가수: IVE / 제목 길이: 14자"
+  },
+  {
+    "id": "lrc_41103614",
+    "title": "️IWALY",
+    "artist": "️izna",
+    "lyrics": "단, 하나만 기억해 that I-I, I will always love you And I-I, I will always love you",
+    "cho": "□□□□□□",
+    "title_len": 6,
+    "hint": "가수: ️izna / 제목 길이: 6자"
+  },
+  {
+    "id": "lrc_30331745",
+    "title": "​Count To Love​",
+    "artist": "BOYNEXTDOOR​",
+    "lyrics": "何で苦しめる？ 僕も人間なのに",
+    "cho": "□□□□□□□□□□□□□",
+    "title_len": 13,
+    "hint": "가수: BOYNEXTDOOR​ / 제목 길이: 13자"
+  },
+  {
+    "id": "lrc_36600752",
+    "title": "なんもねえ​",
+    "artist": "忘れらんねえよ",
+    "lyrics": "ありがとう神様！孤独にしてくれて！ なんもねえ　なんもねえ",
+    "cho": "□□□□□□",
+    "title_len": 6,
+    "hint": "가수: 忘れらんねえよ / 제목 길이: 6자"
+  },
+  {
+    "id": "lrc_39083295",
+    "title": "잔불",
+    "artist": "​엔플라잉",
+    "lyrics": "마음이 데어서 눈시울이 붉은 건",
+    "cho": "ㅈㅂ",
+    "title_len": 2,
+    "hint": "가수: ​엔플라잉 / 제목 길이: 2자"
+  },
+  {
+    "id": "lrc_41557310",
+    "title": "​一二三​",
+    "artist": "Penthouse​",
+    "lyrics": "集まれや大喝采 (every, every, everyone!) Two and three and fourで夢見ようぜ darling",
+    "cho": "□□□□□",
+    "title_len": 5,
+    "hint": "가수: Penthouse​ / 제목 길이: 5자"
+  },
+  {
+    "id": "lrc_18407596",
+    "title": "​熱異常",
+    "artist": "いよわ​",
+    "lyrics": "どうかしてる どうかしてる",
+    "cho": "□□□□",
+    "title_len": 4,
+    "hint": "가수: いよわ​ / 제목 길이: 4자"
+  },
+  {
+    "id": "lrc_16742826",
+    "title": "​널",
+    "artist": "이소라",
+    "lyrics": "나 미처 몰랐던 널 알게 된거라 생각하면서",
+    "cho": "□ㄴ",
+    "title_len": 2,
+    "hint": "가수: 이소라 / 제목 길이: 2자"
+  },
+  {
+    "id": "lrc_15677158",
+    "title": "I SPY​",
+    "artist": "​NCT WISH​",
+    "lyrics": "LOVE LIKE A STORMY SEA BUT YOU'RE MINE MINE MINE",
+    "cho": "□□□□□",
+    "title_len": 5,
+    "hint": "가수: ​NCT WISH​ / 제목 길이: 5자"
+  },
+  {
+    "id": "lrc_14965311",
+    "title": "MR",
+    "artist": "아크라포빅​",
+    "lyrics": "Low-low-low-lonely) It's too much, here",
+    "cho": "□□",
+    "title_len": 2,
+    "hint": "가수: 아크라포빅​ / 제목 길이: 2자"
+  },
+  {
+    "id": "lrc_2936260",
+    "title": "​DESERVE​",
+    "artist": "BABYMONSTER",
+    "lyrics": "Let me get you in your zone, yeah, yeah, yeah (all day, all night) Maybe we can take it home, yeah, yeah, yeah (oh)",
+    "cho": "□□□□□□□□□",
+    "title_len": 9,
+    "hint": "가수: BABYMONSTER / 제목 길이: 9자"
+  },
+  {
+    "id": "lrc_42035449",
+    "title": "​Insomnia",
+    "artist": "​RIIZE​",
+    "lyrics": "꿈에서 나를 만나서, wake me up I stay up all night 'til I see the morning",
+    "cho": "□□□□□□□□□",
+    "title_len": 9,
+    "hint": "가수: ​RIIZE​ / 제목 길이: 9자"
+  },
+  {
+    "id": "lrc_11314454",
+    "title": "​사랑하지 않아서 그랬어​",
+    "artist": "신예영​",
+    "lyrics": "매번 져주려 했던 너에게 기어코 이겨보려 애썼던 순간도",
+    "cho": "□ㅅㄹㅎㅈㅇㅇㅅㄱㄹㅇ□",
+    "title_len": 12,
+    "hint": "가수: 신예영​ / 제목 길이: 12자"
+  },
+  {
+    "id": "lrc_41504182",
+    "title": "Drip​",
+    "artist": "에이티즈​",
+    "lyrics": "New house, we stackin' bricks, pull up, I'm ownin' Feel like holy water, yeah, they drown in the drip (yeah)",
+    "cho": "□□□□□",
+    "title_len": 5,
+    "hint": "가수: 에이티즈​ / 제목 길이: 5자"
+  },
+  {
+    "id": "lrc_40280296",
+    "title": "​다시!",
+    "artist": "​루시",
+    "lyrics": "초라한 꿈을 그저 잊고 싶었던 바람을 뭣도 아닌 작은 내 욕심을, 왜 눈감아주질 않는데?",
+    "cho": "□ㄷㅅ□",
+    "title_len": 4,
+    "hint": "가수: ​루시 / 제목 길이: 4자"
+  },
+  {
+    "id": "lrc_36030274",
+    "title": "​그래도 사랑합니다",
+    "artist": "순순희​",
+    "lyrics": "그래도 사랑합니다, 미워도 사랑합니다 못난 내 사랑 미치도록 원망해봐도",
+    "cho": "□ㄱㄹㄷㅅㄹㅎㄴㄷ",
+    "title_len": 9,
+    "hint": "가수: 순순희​ / 제목 길이: 9자"
+  },
+  {
+    "id": "lrc_41530641",
+    "title": "I Want You​",
+    "artist": "ENHYPEN",
+    "lyrics": "간절하게 니 이름을 불러 너를 데려와 난 다시 깨어나, and you're here",
+    "cho": "□□□□□□□□□",
+    "title_len": 9,
+    "hint": "가수: ENHYPEN / 제목 길이: 9자"
+  },
+  {
+    "id": "lrc_36900302",
+    "title": "Brand New",
+    "artist": "Mrs. GREEN APPLE​",
+    "lyrics": "僕の正しさはここにある 息をして 意識をして",
+    "cho": "□□□□□□□□",
+    "title_len": 8,
+    "hint": "가수: Mrs. GREEN APPLE​ / 제목 길이: 8자"
+  },
+  {
+    "id": "lrc_3014895",
+    "title": "​なんでもないよ、​",
+    "artist": "​マカロニえんぴつ​",
+    "lyrics": "会いたいとかね そばに居たいとかね 守りたいとか そんなんじゃなくて ただ僕より先に死なないでほしい",
+    "cho": "□□□□□□□□□□",
+    "title_len": 10,
+    "hint": "가수: ​マカロニえんぴつ​ / 제목 길이: 10자"
+  },
+  {
+    "id": "lrc_38950794",
+    "title": "​転生林檎",
+    "artist": "ピノキオピー",
+    "lyrics": "愛して　愛して　嫌 くりかえし　くりかえし　生まれ変わり",
+    "cho": "□□□□□",
+    "title_len": 5,
+    "hint": "가수: ピノキオピー / 제목 길이: 5자"
+  },
+  {
+    "id": "lrc_5206900",
+    "title": "Tokimeki​",
+    "artist": "Vaundy​",
+    "lyrics": "ほら ほらもっと聞かして Uh, uh, uh, uh, uh",
+    "cho": "□□□□□□□□□",
+    "title_len": 9,
+    "hint": "가수: Vaundy​ / 제목 길이: 9자"
+  },
+  {
+    "id": "lrc_15809345",
+    "title": "여전히 아름다운지​",
+    "artist": "​tei",
+    "lyrics": "예전 그 말투도 여전히 그대로니 난 달라졌어 예전만큼 웃질 않고",
+    "cho": "ㅇㅈㅎㅇㄹㄷㅇㅈ□",
+    "title_len": 9,
+    "hint": "가수: ​tei / 제목 길이: 9자"
+  },
+  {
+    "id": "lrc_21012997",
+    "title": "​물음표​",
+    "artist": "​한로로​",
+    "lyrics": "나만 술래 하기야 넌 매일 도망가기만 해 날 어쩔 셈이야 이거 어장관리 아냐",
+    "cho": "□ㅁㅇㅍ□",
+    "title_len": 5,
+    "hint": "가수: ​한로로​ / 제목 길이: 5자"
+  },
+  {
+    "id": "lrc_39871280",
+    "title": "SUPERSTAR​",
+    "artist": "​A2O SOUL",
+    "lyrics": "Neoui jihwiman ttara okeseuteura Hanaui yeonjugok",
+    "cho": "□□□□□□□□□□",
+    "title_len": 10,
+    "hint": "가수: ​A2O SOUL / 제목 길이: 10자"
+  },
+  {
+    "id": "lrc_7509553",
+    "title": "FIRESTARTER",
+    "artist": "​K/DA 외 3명",
+    "lyrics": "I'm running out of I'm running out of",
+    "cho": "□□□□□□□□□□□",
+    "title_len": 11,
+    "hint": "가수: ​K/DA 외 3명 / 제목 길이: 11자"
+  },
+  {
+    "id": "lrc_13642341",
+    "title": "​김성호의 회상​",
+    "artist": "임바다",
+    "lyrics": "그녀는 울면서 갔지만 내 마음도 편하지는 않았어",
+    "cho": "□ㄱㅅㅎㅇㅎㅅ□",
+    "title_len": 8,
+    "hint": "가수: 임바다 / 제목 길이: 8자"
+  },
+  {
+    "id": "lrc_40335120",
+    "title": "​Puppet​",
+    "artist": "​なとり​",
+    "lyrics": "あれは何だろ？ 聞いても、皆知らん顔",
+    "cho": "□□□□□□□□",
+    "title_len": 8,
+    "hint": "가수: ​なとり​ / 제목 길이: 8자"
+  },
+  {
+    "id": "lrc_30255982",
+    "title": "​再会​",
+    "artist": "​Vaundy",
+    "lyrics": "この先は 一瞬も一寸の隅も 忘れず 全部覚えておこう",
+    "cho": "□□□□",
+    "title_len": 4,
+    "hint": "가수: ​Vaundy / 제목 길이: 4자"
+  },
+  {
+    "id": "lrc_33055577",
+    "title": "​BLESSIN​",
+    "artist": "​DIMO REX",
+    "lyrics": "hit you three times in a raw nobody's here",
+    "cho": "□□□□□□□□□",
+    "title_len": 9,
+    "hint": "가수: ​DIMO REX / 제목 길이: 9자"
+  },
+  {
+    "id": "lrc_11274710",
+    "title": "️세월이 가면",
+    "artist": "️임바다,허채민",
+    "lyrics": "서로가 원한다 해도 영원할 순 없어요 저 흘러가는 시간 앞에서는",
+    "cho": "□ㅅㅇㅇㄱㅁ",
+    "title_len": 6,
+    "hint": "가수: ️임바다,허채민 / 제목 길이: 6자"
+  },
+  {
+    "id": "lrc_14965311",
+    "title": "MR",
+    "artist": "​잔혹한 천사의 테제",
+    "lyrics": "Low-low-low-lonely) It's too much, here",
+    "cho": "□□",
+    "title_len": 2,
+    "hint": "가수: ​잔혹한 천사의 테제 / 제목 길이: 2자"
+  },
+  {
+    "id": "lrc_8175403",
+    "title": "Never Let Go",
+    "artist": "​LNGSHOT​",
+    "lyrics": "Never let go, no I hear them talk about Kingdom Come",
+    "cho": "□□□□□□□□□□",
+    "title_len": 10,
+    "hint": "가수: ​LNGSHOT​ / 제목 길이: 10자"
+  },
+  {
     "id": "lrc_29988652",
     "title": "응급실",
     "artist": "izi",
