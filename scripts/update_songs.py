@@ -9,138 +9,47 @@ from bs4 import BeautifulSoup
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-    "Referer": "https://music.bugs.co.kr/",
     "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7",
 }
 
+TJ_POPULAR_URL = "https://www.tjmedia.com/tjsong/song_monthPopular.asp"
+LRCLIB_SEARCH_URL = "https://lrclib.net/api/search?track_name={title}&artist_name={artist}"
 BUGS_SEARCH_URL = "https://music.bugs.co.kr/search/track?q={query}"
 BUGS_TRACK_URL = "https://music.bugs.co.kr/track/{track_id}"
 
-# 노래방 인기 애창곡·대중가요 100곡 (제목, 가수)
-KARAOKE_POPULAR_SONGS = [
-    ("응급실", "izi"),
-    ("소주 한 잔", "임창정"),
-    ("가시", "버즈"),
-    ("겁쟁이", "버즈"),
-    ("남자를 몰라", "버즈"),
-    ("체념", "빅마마"),
-    ("보고 싶다", "김범수"),
-    ("끝사랑", "김범수"),
-    ("야생화", "박효신"),
-    ("눈의 꽃", "박효신"),
-    ("좋은 날", "아이유"),
-    ("밤편지", "아이유"),
-    ("너의 의미", "아이유"),
-    ("금요일에 만나요", "아이유"),
-    ("사랑을 했다", "iKON"),
-    ("벚꽃 엔딩", "버스커 버스커"),
-    ("여수 밤바다", "버스커 버스커"),
-    ("처음엔 사랑이란게", "버스커 버스커"),
-    ("모든 날, 모든 순간", "폴킴"),
-    ("너를 만나", "폴킴"),
-    ("비도 오고 그래서", "헤이즈"),
-    ("좋니", "윤종신"),
-    ("오르막길", "윤종신"),
-    ("취중진담", "전람회"),
-    ("기억의 습작", "전람회"),
-    ("사랑했나봐", "윤도현"),
-    ("나는 나비", "YB"),
-    ("흰수염고래", "YB"),
-    ("잊을게", "YB"),
-    ("천년의 사랑", "박완규"),
-    ("Tears", "소찬휘"),
-    ("멍", "김현정"),
-    ("사랑의 배터리", "홍진영"),
-    ("아모르 파티", "김연자"),
-    ("붉은 노을", "이문세"),
-    ("옛사랑", "이문세"),
-    ("소녀", "이문세"),
-    ("거리에서", "성시경"),
-    ("너의 모든 순간", "성시경"),
-    ("희재", "성시경"),
-    ("좋을텐데", "성시경"),
-    ("어디에도", "엠씨더맥스"),
-    ("잠시만 안녕", "엠씨더맥스"),
-    ("행복하지 말아요", "엠씨더맥스"),
-    ("그대가 분다", "엠씨더맥스"),
-    ("발걸음", "에메랄드 캐슬"),
-    ("고해", "임재범"),
-    ("너를 위해", "임재범"),
-    ("비상", "임재범"),
-    ("사랑Two", "윤도현"),
-    ("한 페이지가 될 수 있게", "DAY6"),
-    ("예뻤어", "DAY6"),
-    ("Welcome to the Show", "DAY6"),
-    ("사건의 지평선", "윤하"),
-    ("비밀번호 486", "윤하"),
-    ("기다리다", "윤하"),
-    ("혜성", "윤하"),
-    ("첫눈처럼 너에게 가겠다", "에일리"),
-    ("보여줄게", "에일리"),
-    ("헤어지지 못하는 여자, 떠나가지 못하는 남자", "리쌍"),
-    ("광대", "리쌍"),
-    ("자니", "프라이머리"),
-    ("씨스루", "프라이머리"),
-    ("양화대교", "Zion.T"),
-    ("꺼내 먹어요", "Zion.T"),
-    ("No Make Up", "Zion.T"),
-    ("TOMBOY", "혁오"),
-    ("위잉위잉", "혁오"),
-    ("와리가리", "혁오"),
-    ("고민중독", "QWER"),
-    ("나는 아픈 건 딱 질색이니까", "(여자)아이들"),
-    ("밤양갱", "비비"),
-    ("사랑하게 될 거야", "한로로"),
-    ("입춘", "한로로"),
-    ("주저하는 연인들을 위해", "잔나비"),
-    ("뜨거운 여름밤은 가고 남은 건 볼품없지만", "잔나비"),
-    ("오랜 날 오랜 밤", "AKMU"),
-    ("어떻게 이별까지 사랑하겠어, 널 사랑하는 거지", "AKMU"),
-    ("200%", "AKMU"),
-    ("Give Love", "AKMU"),
-    ("그라데이션", "10CM"),
-    ("스토커", "10CM"),
-    ("아메리카노", "10CM"),
-    ("폰서트", "10CM"),
-    ("사랑은 은하수 다방에서", "10CM"),
-    ("오늘 취하면", "SURAN"),
-    ("우주를 줄게", "볼빨간사춘기"),
-    ("썸 탈꺼야", "볼빨간사춘기"),
-    ("여행", "볼빨간사춘기"),
-    ("나에게로 떠나는 여행", "버즈"),
-    ("Monologue", "버즈"),
-    ("활주", "버즈"),
-    ("질풍가도", "유정석"),
-    ("쾌지나 칭칭나네", "크라잉넛"),
-    ("말달리자", "크라잉넛"),
-    ("밤이 깊었네", "크라잉넛"),
-    ("낭만 고양이", "체리필터"),
-    ("오리 날다", "체리필터"),
-    ("해에게서 소년에게", "넥스트"),
-    ("아로하", "조정석"),
-    ("흔들리는 꽃들 속에서 네 샴푸향이 느껴진거야", "장범준"),
-]
+TARGET_COUNT = 100
+MAX_BUGS_FETCH_PER_RUN = 12
 
 
-def fetch_html(url, retries=3):
+def fetch_raw(url, referer="", retries=2):
     last_err = None
+    req_headers = dict(HEADERS)
+    if referer:
+        req_headers["Referer"] = referer
+
     for attempt in range(1, retries + 1):
         try:
-            req = urllib.request.Request(url, headers=HEADERS)
-            with urllib.request.urlopen(req, timeout=20) as res:
-                return res.read().decode("utf-8", errors="ignore")
+            req = urllib.request.Request(url, headers=req_headers)
+            with urllib.request.urlopen(req, timeout=15) as res:
+                return res.read()
         except urllib.error.HTTPError as e:
             last_err = e
             if e.code == 429:
-                wait_sec = 8 * (2 ** (attempt - 1))
-                print(f"[429 제한] {wait_sec}초 대기 후 재시도 ({attempt}/{retries})...")
-                time.sleep(wait_sec)
-            else:
-                time.sleep(2.0 * attempt)
+                raise
+            time.sleep(1.5 * attempt)
         except Exception as e:
             last_err = e
-            time.sleep(2.0 * attempt)
+            time.sleep(1.5 * attempt)
     raise last_err
+
+
+def decode_html(raw_bytes):
+    for enc in ("utf-8", "euc-kr", "cp949"):
+        try:
+            return raw_bytes.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return raw_bytes.decode("utf-8", errors="ignore")
 
 
 def mask_title_hint(title):
@@ -168,47 +77,77 @@ def mask_title_hint(title):
 
 
 def clean_lyrics_snippet(raw_lyrics):
-    lines = [line.strip() for line in raw_lyrics.splitlines() if line.strip()]
-    filtered = [
-        line for line in lines
-        if len(line) >= 3 and not re.match(r"^[\(\[\{].*[\)\]\}]$", line)
-    ]
-    if not filtered:
+    if not raw_lyrics:
+        return ""
+    lines = []
+    for line in raw_lyrics.splitlines():
+        line = re.sub(r"\[.*?\]", "", line).strip()
+        if len(line) >= 4 and not re.match(r"^[\(\[\{].*[\)\]\}]$", line):
+            lines.append(line)
+
+    if not lines:
         return ""
 
-    candidates = []
-    for i in range(len(filtered) - 1):
-        candidates.append(f"{filtered[i]} {filtered[i + 1]}")
-
+    candidates = [f"{lines[i]} {lines[i + 1]}" for i in range(len(lines) - 1)]
     if candidates:
         return candidates[len(candidates) // 3]
-    if len(filtered) >= 2:
-        return f"{filtered[0]} {filtered[1]}"
-    return filtered[0]
+    return lines[0]
 
 
-def load_existing_map():
-    if not os.path.exists("songs.json"):
-        return {}
+def fetch_tj_chart(limit=100):
+    tracks = []
+    seen = set()
     try:
-        with open("songs.json", "r", encoding="utf-8") as f:
-            data = json.load(f)
-            if not isinstance(data, list):
-                return {}
-            result = {}
-            for item in data:
-                t = str(item.get("title") or "").strip().lower()
-                a = str(item.get("artist") or "").strip().lower()
-                if t and a and item.get("lyrics"):
-                    result[f"{t}::{a}"] = item
-            return result
+        html = decode_html(fetch_raw(TJ_POPULAR_URL, referer="https://www.tjmedia.com/"))
+        soup = BeautifulSoup(html, "html.parser")
+
+        rows = soup.select("table.board_type1 tbody tr") or soup.select("table tr")
+        for tr in rows:
+            tds = tr.find_all("td")
+            if len(tds) < 4:
+                continue
+            texts = [td.get_text(" ", strip=True) for td in tds]
+            if not texts[0].isdigit():
+                continue
+
+            raw_title = texts[2]
+            raw_artist = texts[3]
+            clean_title = re.sub(r"\s*\(.*?\)\s*", "", raw_title).strip() or raw_title
+            clean_artist = re.sub(r"\s*\(.*?\)\s*", "", raw_artist).strip() or raw_artist
+
+            key = f"{clean_title.lower()}::{clean_artist.lower()}"
+            if clean_title and clean_artist and key not in seen:
+                seen.add(key)
+                tracks.append((clean_title, clean_artist))
+                if len(tracks) >= limit:
+                    break
+    except Exception as e:
+        print(f"[TJ 차트 조회 실패] {e}")
+    return tracks
+
+
+def fetch_lrclib_lyrics(title, artist):
+    try:
+        url = LRCLIB_SEARCH_URL.format(
+            title=urllib.parse.quote(title),
+            artist=urllib.parse.quote(artist)
+        )
+        raw = fetch_raw(url, retries=1)
+        items = json.loads(raw.decode("utf-8", errors="ignore"))
+        if isinstance(items, list):
+            for item in items:
+                plain = item.get("plainLyrics") or item.get("syncedLyrics") or ""
+                snippet = clean_lyrics_snippet(plain)
+                if snippet:
+                    return f"lrc_{item.get('id', '')}", snippet
     except Exception:
-        return {}
+        pass
+    return None, ""
 
 
-def search_bugs_lyrics(title, artist):
+def fetch_bugs_lyrics(title, artist):
     query = urllib.parse.quote(f"{title} {artist}")
-    search_html = fetch_html(BUGS_SEARCH_URL.format(query=query))
+    search_html = decode_html(fetch_raw(BUGS_SEARCH_URL.format(query=query), referer="https://music.bugs.co.kr/", retries=1))
     soup = BeautifulSoup(search_html, "html.parser")
 
     first_row = soup.select_one("table.list.trackList tbody tr[trackid]")
@@ -216,28 +155,59 @@ def search_bugs_lyrics(title, artist):
         return None, ""
 
     track_id = str(first_row.get("trackid") or "").strip()
-    time.sleep(1.2)
-    track_html = fetch_html(BUGS_TRACK_URL.format(track_id=track_id))
+    time.sleep(1.5)
+    track_html = decode_html(fetch_raw(BUGS_TRACK_URL.format(track_id=track_id), referer="https://music.bugs.co.kr/", retries=1))
     track_soup = BeautifulSoup(track_html, "html.parser")
     lyrics_box = track_soup.select_one("div.lyricsContainer xmp")
     if not lyrics_box:
         return track_id, ""
 
-    return track_id, lyrics_box.get_text("\n").strip()
+    return track_id, clean_lyrics_snippet(lyrics_box.get_text("\n").strip())
+
+
+def load_existing_songs():
+    if not os.path.exists("songs.json"):
+        return [], {}
+    try:
+        with open("songs.json", "r", encoding="utf-8") as f:
+            data = json.load(f)
+            if not isinstance(data, list):
+                return [], {}
+            cache_map = {}
+            for item in data:
+                t = str(item.get("title") or "").strip().lower()
+                a = str(item.get("artist") or "").strip().lower()
+                if t and a and item.get("lyrics"):
+                    cache_map[f"{t}::{a}"] = item
+            return data, cache_map
+    except Exception:
+        return [], {}
 
 
 def main():
-    print("노래방 인기 애창곡 100선 업데이트 시작...")
-    existing_map = load_existing_map()
-    songs = []
+    print("자동 노래방 차트 업데이트 시작...")
+    existing_list, cache_map = load_existing_songs()
+    tj_tracks = fetch_tj_chart(limit=TARGET_COUNT)
+    print(f"TJ 노래방 차트 추출: {len(tj_tracks)}곡")
 
-    for title, artist in KARAOKE_POPULAR_SONGS:
+    songs = []
+    used_keys = set()
+    bugs_calls = 0
+    bugs_blocked = False
+
+    for title, artist in tj_tracks:
+        if len(songs) >= TARGET_COUNT:
+            break
         key = f"{title.lower()}::{artist.lower()}"
-        if key in existing_map:
-            cached = existing_map[key]
+        if key in used_keys:
+            continue
+
+        # 1) 기존 songs.json 캐시 재사용
+        if key in cache_map:
+            cached = cache_map[key]
             cho_pattern, title_len = mask_title_hint(title)
             songs.append({
-                "id": cached.get("id", f"karaoke_{len(songs)+1}"),
+                "id": cached.get("id", f"tj_{len(songs)+1}"),
                 "title": title,
                 "artist": artist,
                 "lyrics": cached["lyrics"],
@@ -245,20 +215,15 @@ def main():
                 "title_len": title_len,
                 "hint": f"가수: {artist} / 제목 길이: {title_len}자"
             })
-            print(f"[캐시 재사용 ({len(songs)})] {title} - {artist}")
+            used_keys.add(key)
             continue
 
-        try:
-            track_id, raw_lyrics = search_bugs_lyrics(title, artist)
-            snippet = clean_lyrics_snippet(raw_lyrics)
-            if not snippet:
-                print(f"[가사 없음] {title} - {artist}")
-                time.sleep(1.5)
-                continue
-
+        # 2) 해외 차단 없는 LRCLIB 가사 우선 조회
+        song_id, snippet = fetch_lrclib_lyrics(title, artist)
+        if snippet:
             cho_pattern, title_len = mask_title_hint(title)
             songs.append({
-                "id": f"bugs_{track_id or len(songs)+1}",
+                "id": song_id or f"tj_{len(songs)+1}",
                 "title": title,
                 "artist": artist,
                 "lyrics": snippet,
@@ -266,11 +231,47 @@ def main():
                 "title_len": title_len,
                 "hint": f"가수: {artist} / 제목 길이: {title_len}자"
             })
-            print(f"[수집 완료 ({len(songs)})] {title} - {artist}")
-            time.sleep(1.8)
-        except Exception as e:
-            print(f"[건너뜀] {title} - {artist} ({e})")
-            time.sleep(2.5)
+            used_keys.add(key)
+            print(f"[LRCLIB 수집] {title} - {artist}")
+            time.sleep(0.3)
+            continue
+
+        # 3) 없을 때만 벅스 소량 조회 (429 발생 시 즉시 중단해 차단 악화 방지)
+        if not bugs_blocked and bugs_calls < MAX_BUGS_FETCH_PER_RUN:
+            try:
+                bugs_calls += 1
+                b_id, b_snippet = fetch_bugs_lyrics(title, artist)
+                if b_snippet:
+                    cho_pattern, title_len = mask_title_hint(title)
+                    songs.append({
+                        "id": f"bugs_{b_id or len(songs)+1}",
+                        "title": title,
+                        "artist": artist,
+                        "lyrics": b_snippet,
+                        "cho": cho_pattern,
+                        "title_len": title_len,
+                        "hint": f"가수: {artist} / 제목 길이: {title_len}자"
+                    })
+                    used_keys.add(key)
+                    print(f"[Bugs 수집 ({bugs_calls}/{MAX_BUGS_FETCH_PER_RUN})] {title} - {artist}")
+                time.sleep(2.5)
+            except urllib.error.HTTPError as e:
+                if e.code == 429:
+                    print("[Bugs 429 감지] 이번 실행에서는 벅스 조회를 중단하고 기존 캐시로 보충합니다.")
+                    bugs_blocked = True
+            except Exception as e:
+                print(f"[Bugs 건너뜀] {title} ({e})")
+
+    # 100곡이 아직 다 안 찼다면 기존 songs.json의 곡으로 빈자리 보충
+    for old_item in existing_list:
+        if len(songs) >= TARGET_COUNT:
+            break
+        ot = str(old_item.get("title") or "").strip()
+        oa = str(old_item.get("artist") or "").strip()
+        okey = f"{ot.lower()}::{oa.lower()}"
+        if ot and okey not in used_keys:
+            used_keys.add(okey)
+            songs.append(old_item)
 
     if len(songs) < 10:
         raise RuntimeError(f"수집된 곡 수가 너무 적습니다 ({len(songs)}곡). 기존 데이터를 보호합니다.")
@@ -278,7 +279,7 @@ def main():
     with open("songs.json", "w", encoding="utf-8") as f:
         json.dump(songs, f, ensure_ascii=False, indent=2)
 
-    print(f"총 {len(songs)}곡 노래방 애창곡 기반 songs.json 업데이트 완료!")
+    print(f"최종 {len(songs)}곡 songs.json 저장 완료!")
 
 
 if __name__ == "__main__":
