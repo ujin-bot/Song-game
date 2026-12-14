@@ -38,6 +38,17 @@ def get_chosung(text: str) -> str:
     return "".join(result)
 
 
+def normalize_text(text: str) -> str:
+    return re.sub(r"\s+", "", str(text or "")).strip().lower()
+
+
+def make_balance_key(opt_a: str, opt_b: str) -> str:
+    norm_a = normalize_text(opt_a)
+    norm_b = normalize_text(opt_b)
+    pair = sorted([norm_a, norm_b])
+    return f"{pair[0]}|||{pair[1]}"
+
+
 def load_json(path: str):
     if not os.path.exists(path):
         return []
@@ -76,7 +87,6 @@ def extract_json_array(raw_text: str):
         except Exception:
             pass
 
-    # 전체 배열 파싱이 실패할 경우 개별 JSON 객체 단위로 복구 시도
     recovered = []
     for obj_match in re.finditer(r"\{[^{}]*\}", cleaned):
         try:
@@ -143,22 +153,78 @@ def call_clova(prompt: str) -> str:
     raise RuntimeError(f"예상하지 못한 클로바 응답 구조: {body}")
 
 
+def deduplicate_chosung_items(raw_items):
+    cleaned = []
+    seen = set()
+    next_id = 1
+    for row in raw_items:
+        if not isinstance(row, dict):
+            continue
+        ans = str(row.get("answer", "")).strip()
+        norm_ans = normalize_text(ans)
+        if not norm_ans or len(norm_ans) < 2 or norm_ans in seen:
+            continue
+        if not re.fullmatch(r"[가-힣\s]+", ans):
+            continue
+        cat = str(row.get("category", "상식")).strip() or "상식"
+        hint = str(row.get("hint", "")).strip() or f"{cat} 관련 단어입니다."
+        cleaned.append({
+            "id": next_id,
+            "category": cat,
+            "cho": get_chosung(ans),
+            "answer": ans,
+            "hint": hint
+        })
+        seen.add(norm_ans)
+        next_id += 1
+    return cleaned, seen
+
+
+def deduplicate_balance_items(raw_items):
+    cleaned = []
+    seen_pairs = set()
+    next_id = 1
+    for row in raw_items:
+        if not isinstance(row, dict):
+            continue
+        opt_a = str(row.get("a", "")).strip()
+        opt_b = str(row.get("b", "")).strip()
+        norm_a = normalize_text(opt_a)
+        norm_b = normalize_text(opt_b)
+        if not norm_a or not norm_b or norm_a == norm_b:
+            continue
+        pair_key = make_balance_key(opt_a, opt_b)
+        if pair_key in seen_pairs:
+            continue
+        cleaned.append({
+            "id": next_id,
+            "a": opt_a,
+            "b": opt_b
+        })
+        seen_pairs.add(pair_key)
+        next_id += 1
+    return cleaned, seen_pairs
+
+
 def update_chosung():
-    items = load_json(CHOSUNG_FILE)
+    loaded = load_json(CHOSUNG_FILE)
+    items, existing_answers = deduplicate_chosung_items(loaded)
+
     if len(items) >= TARGET_COUNT:
-        print(f"[초성퀴즈] 이미 목표 개수({len(items)}/{TARGET_COUNT})를 달성했습니다.")
+        save_json(CHOSUNG_FILE, items[:TARGET_COUNT])
+        print(f"[초성퀴즈] 이미 목표 개수({len(items[:TARGET_COUNT])}/{TARGET_COUNT})를 달성했습니다.")
         return
 
-    existing_answers = {re.sub(r"\s+", "", x.get("answer", "")) for x in items}
     need = min(BATCH_SIZE, TARGET_COUNT - len(items))
-    sample_excludes = list(existing_answers)[-60:]
+    all_answers_list = [x["answer"] for x in items]
 
     prompt = f"""
 한국 오픈채팅방 친목 모임에서 다 같이 즐길 수 있는 재미있는 초성 퀴즈 문제를 {need}개 생성해 주세요.
 - 카테고리: 영화, 드라마, 음식, 사자성어, 속담, 스포츠, 여행지, 일상상식 중 골고루 섞기
 - 정답(answer)은 공백 제외 2~6글자의 대중적이고 명확한 한국어 단어나 고유명사만 사용
 - 힌트(hint)는 정답 글자를 직접 포함하지 않는 재치 있는 설명 1문장
-- 다음 기존 정답들과 절대 중복되지 않게 출제: {sample_excludes}
+- 아래 기존 정답 목록에 있는 단어는 단 하나도 중복 출제하지 마세요:
+{json.dumps(all_answers_list, ensure_ascii=False)}
 
 반드시 아래 JSON 배열 형식으로만 출력하세요:
 [
@@ -168,53 +234,57 @@ def update_chosung():
     raw = call_clova(prompt)
     generated = extract_json_array(raw)
 
-    next_id = max([int(x.get("id", 0)) for x in items], default=0) + 1
+    next_id = len(items) + 1
     added = 0
     for row in generated:
+        if len(items) >= TARGET_COUNT:
+            break
         if not isinstance(row, dict):
             continue
         ans = str(row.get("answer", "")).strip()
-        cat = str(row.get("category", "상식")).strip()
-        hint = str(row.get("hint", "")).strip()
-        norm_ans = re.sub(r"\s+", "", ans)
+        cat = str(row.get("category", "상식")).strip() or "상식"
+        hint = str(row.get("hint", "")).strip() or f"{cat} 관련 단어입니다."
+        norm_ans = normalize_text(ans)
 
         if not norm_ans or len(norm_ans) < 2 or norm_ans in existing_answers:
             continue
         if not re.fullmatch(r"[가-힣\s]+", ans):
             continue
 
-        cho = get_chosung(ans)
         items.append({
             "id": next_id,
             "category": cat,
-            "cho": cho,
+            "cho": get_chosung(ans),
             "answer": ans,
-            "hint": hint or f"{cat} 관련 단어입니다."
+            "hint": hint
         })
         existing_answers.add(norm_ans)
         next_id += 1
         added += 1
 
     save_json(CHOSUNG_FILE, items)
-    print(f"[초성퀴즈] {added}개 추가 완료 (총 {len(items)}개)")
+    print(f"[초성퀴즈] {added}개 추가 완료 (중복 제외 총 {len(items)}개)")
 
 
 def update_balance():
-    items = load_json(BALANCE_FILE)
+    loaded = load_json(BALANCE_FILE)
+    items, existing_pairs = deduplicate_balance_items(loaded)
+
     if len(items) >= TARGET_COUNT:
-        print(f"[밸런스게임] 이미 목표 개수({len(items)}/{TARGET_COUNT})를 달성했습니다.")
+        save_json(BALANCE_FILE, items[:TARGET_COUNT])
+        print(f"[밸런스게임] 이미 목표 개수({len(items[:TARGET_COUNT])}/{TARGET_COUNT})를 달성했습니다.")
         return
 
-    existing_pairs = {f"{x.get('a','').strip()}|{x.get('b','').strip()}" for x in items}
     need = min(BATCH_SIZE, TARGET_COUNT - len(items))
-    sample_excludes = [x.get("a", "") for x in items[-40:]]
+    all_questions_list = [f"{x['a']} vs {x['b']}" for x in items]
 
     prompt = f"""
 2030 오픈채팅 친목·벙 모임에서 회원들이 열띠게 토론할 수 있는 재미있는 밸런스 게임 질문을 {need}개 생성해 주세요.
 - 주제: 연애, 음식, 직장/돈, 초능력, 여행, 인간관계, 술자리 등 다양하게 구성
 - 지나치게 불쾌하거나 선을 넘는 주제는 제외하고 유쾌하고 고민되는 선택지로 작성
 - 각 선택지(a, b)는 25자 이내로 간결하게 작성
-- 다음 기존 질문들과 겹치지 않게 출제: {sample_excludes}
+- 아래 기존 질문 목록과 같거나 순서만 바뀐(A vs B / B vs A) 질문은 절대 중복 출제하지 마세요:
+{json.dumps(all_questions_list, ensure_ascii=False)}
 
 반드시 아래 JSON 배열 형식으로만 출력하세요:
 [
@@ -224,16 +294,22 @@ def update_balance():
     raw = call_clova(prompt)
     generated = extract_json_array(raw)
 
-    next_id = max([int(x.get("id", 0)) for x in items], default=0) + 1
+    next_id = len(items) + 1
     added = 0
     for row in generated:
+        if len(items) >= TARGET_COUNT:
+            break
         if not isinstance(row, dict):
             continue
         opt_a = str(row.get("a", "")).strip()
         opt_b = str(row.get("b", "")).strip()
-        pair_key = f"{opt_a}|{opt_b}"
+        norm_a = normalize_text(opt_a)
+        norm_b = normalize_text(opt_b)
+        if not norm_a or not norm_b or norm_a == norm_b:
+            continue
 
-        if not opt_a or not opt_b or pair_key in existing_pairs:
+        pair_key = make_balance_key(opt_a, opt_b)
+        if pair_key in existing_pairs:
             continue
 
         items.append({
@@ -246,7 +322,7 @@ def update_balance():
         added += 1
 
     save_json(BALANCE_FILE, items)
-    print(f"[밸런스게임] {added}개 추가 완료 (총 {len(items)}개)")
+    print(f"[밸런스게임] {added}개 추가 완료 (중복 제외 총 {len(items)}개)")
 
 
 if __name__ == "__main__":
