@@ -20,7 +20,7 @@ jobs:
 
       - name: Generate Chosung and Balance JSON
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CLOVA_API_KEY: ${{ secrets.CLOVA_API_KEY }}
         run: python scripts/generate_games.py
 
       - name: Commit and push updated JSONs
