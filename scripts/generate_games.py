@@ -17,7 +17,7 @@ MODEL_NAME = os.environ.get("CLOVA_MODEL", "HCX-005").strip()
 CHOSUNG_FILE = "chosung.json"
 BALANCE_FILE = "balance.json"
 TARGET_COUNT = 300
-BATCH_SIZE = 25
+BATCH_SIZE = 35
 
 CHO_LIST = [
     "ㄱ", "ㄲ", "ㄴ", "ㄷ", "ㄸ", "ㄹ", "ㅁ", "ㅂ", "ㅃ",
@@ -115,8 +115,8 @@ def call_clova(prompt: str) -> str:
                 "content": prompt
             }
         ],
-        "temperature": 0.85,
-        "max_tokens": 4096
+        "temperature": 0.9,
+        "max_tokens": 6144
     }
 
     req = urllib.request.Request(
@@ -164,7 +164,7 @@ def deduplicate_chosung_items(raw_items):
         norm_ans = normalize_text(ans)
         if not norm_ans or len(norm_ans) < 2 or norm_ans in seen:
             continue
-        if not re.fullmatch(r"[가-힣\s]+", ans):
+        if not re.fullmatch(r"[가-힣0-9\s]+", ans):
             continue
         cat = str(row.get("category", "상식")).strip() or "상식"
         hint = str(row.get("hint", "")).strip() or f"{cat} 관련 단어입니다."
@@ -216,15 +216,15 @@ def update_chosung():
         return
 
     need = min(BATCH_SIZE, TARGET_COUNT - len(items))
-    all_answers_list = [x["answer"] for x in items]
+    recent_answers = [x["answer"] for x in items[-80:]]
 
     prompt = f"""
 한국 오픈채팅방 친목 모임에서 다 같이 즐길 수 있는 재미있는 초성 퀴즈 문제를 {need}개 생성해 주세요.
-- 카테고리: 영화, 드라마, 음식, 사자성어, 속담, 스포츠, 여행지, 일상상식 중 골고루 섞기
-- 정답(answer)은 공백 제외 2~6글자의 대중적이고 명확한 한국어 단어나 고유명사만 사용
+- 카테고리: 영화, 드라마, 음식, 사자성어, 속담, 스포츠, 여행지, 일상상식, 유행어 중 골고루 섞기
+- 정답(answer)은 공백 제외 2~6글자의 대중적이고 명확한 한국어 단어나 표현만 사용
 - 힌트(hint)는 정답 글자를 직접 포함하지 않는 재치 있는 설명 1문장
-- 아래 기존 정답 목록에 있는 단어는 단 하나도 중복 출제하지 마세요:
-{json.dumps(all_answers_list, ensure_ascii=False)}
+- 아래 최근 정답들과 겹치지 않게 새롭고 다양한 단어로 출제:
+{json.dumps(recent_answers, ensure_ascii=False)}
 
 반드시 아래 JSON 배열 형식으로만 출력하세요:
 [
@@ -248,7 +248,7 @@ def update_chosung():
 
         if not norm_ans or len(norm_ans) < 2 or norm_ans in existing_answers:
             continue
-        if not re.fullmatch(r"[가-힣\s]+", ans):
+        if not re.fullmatch(r"[가-힣0-9\s]+", ans):
             continue
 
         items.append({
@@ -276,15 +276,15 @@ def update_balance():
         return
 
     need = min(BATCH_SIZE, TARGET_COUNT - len(items))
-    all_questions_list = [f"{x['a']} vs {x['b']}" for x in items]
+    recent_questions = [f"{x['a']} vs {x['b']}" for x in items[-60:]]
 
     prompt = f"""
 2030 오픈채팅 친목·벙 모임에서 회원들이 열띠게 토론할 수 있는 재미있는 밸런스 게임 질문을 {need}개 생성해 주세요.
-- 주제: 연애, 음식, 직장/돈, 초능력, 여행, 인간관계, 술자리 등 다양하게 구성
+- 주제: 연애, 음식, 직장/돈, 초능력, 여행, 인간관계, 술자리, 취미 등 다양하게 구성
 - 지나치게 불쾌하거나 선을 넘는 주제는 제외하고 유쾌하고 고민되는 선택지로 작성
 - 각 선택지(a, b)는 25자 이내로 간결하게 작성
-- 아래 기존 질문 목록과 같거나 순서만 바뀐(A vs B / B vs A) 질문은 절대 중복 출제하지 마세요:
-{json.dumps(all_questions_list, ensure_ascii=False)}
+- 아래 최근 질문들과 같거나 순서만 바뀐(A vs B / B vs A) 질문은 피해서 출제:
+{json.dumps(recent_questions, ensure_ascii=False)}
 
 반드시 아래 JSON 배열 형식으로만 출력하세요:
 [
