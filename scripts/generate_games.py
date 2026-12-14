@@ -17,7 +17,7 @@ MODEL_NAME = os.environ.get("CLOVA_MODEL", "HCX-005").strip()
 CHOSUNG_FILE = "chosung.json"
 BALANCE_FILE = "balance.json"
 TARGET_COUNT = 300
-BATCH_SIZE = 35
+BATCH_SIZE = 30
 
 CHO_LIST = [
     "ㄱ", "ㄲ", "ㄴ", "ㄷ", "ㄸ", "ㄹ", "ㅁ", "ㅂ", "ㅃ",
@@ -115,8 +115,7 @@ def call_clova(prompt: str) -> str:
                 "content": prompt
             }
         ],
-        "temperature": 0.9,
-        "max_tokens": 6144
+        "temperature": 0.9
     }
 
     req = urllib.request.Request(
