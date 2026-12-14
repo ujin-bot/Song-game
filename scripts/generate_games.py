@@ -4,7 +4,7 @@ import re
 import urllib.request
 
 API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
-MODEL = "gemini-2.5-flash"
+MODEL = "gemini-2.0-flash"
 
 CHOSUNG_FILE = "chosung.json"
 BALANCE_FILE = "balance.json"
