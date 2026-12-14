@@ -21,7 +21,7 @@ jobs:
       - name: Generate Chosung and Balance JSON
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: python sripts/generate_games.py
+        run: python scripts/generate_games.py
 
       - name: Commit and push updated JSONs
         run: |
