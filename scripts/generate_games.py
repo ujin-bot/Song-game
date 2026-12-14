@@ -3,18 +3,22 @@ import os
 import re
 import urllib.request
 
-API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
-MODEL = "gemini-1.5-flash"
+CLOVA_API_KEY = os.environ.get("CLOVA_API_KEY", "").strip()
+CLOVA_API_URL = os.environ.get(
+    "CLOVA_API_URL",
+    "https://clovastudio.stream.ntruss.com/v1/chat-completions/HCX-005"
+).strip()
 
 CHOSUNG_FILE = "chosung.json"
 BALANCE_FILE = "balance.json"
-TARGET_COUNT = 300  # 목표 보유 개수 (각 300개)
-BATCH_SIZE = 50     # 1회 실행당 추가할 개수
+TARGET_COUNT = 300
+BATCH_SIZE = 50
 
 CHO_LIST = [
     "ㄱ", "ㄲ", "ㄴ", "ㄷ", "ㄸ", "ㄹ", "ㅁ", "ㅂ", "ㅃ",
     "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅉ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"
 ]
+
 
 def get_chosung(text: str) -> str:
     result = []
@@ -28,6 +32,7 @@ def get_chosung(text: str) -> str:
             result.append(ch)
     return "".join(result)
 
+
 def load_json(path: str):
     if not os.path.exists(path):
         return []
@@ -38,27 +43,75 @@ def load_json(path: str):
     except Exception:
         return []
 
+
 def save_json(path: str, data):
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
 
-def call_gemini(prompt: str) -> str:
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent?key={API_KEY}"
+
+def extract_json_array(raw_text: str):
+    cleaned = raw_text.strip()
+    cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\s*```$", "", cleaned).strip()
+
+    try:
+        parsed = json.loads(cleaned)
+        if isinstance(parsed, list):
+            return parsed
+    except Exception:
+        pass
+
+    match = re.search(r"\[[\s\S]*\]", cleaned)
+    if match:
+        parsed = json.loads(match.group(0))
+        if isinstance(parsed, list):
+            return parsed
+
+    raise ValueError("응답에서 유효한 JSON 배열을 찾지 못했습니다.")
+
+
+def call_clova(prompt: str) -> str:
     payload = {
-        "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {
-            "temperature": 0.9,
-            "responseMimeType": "application/json"
-        }
+        "messages": [
+            {
+                "role": "system",
+                "content": "당신은 한국 오픈채팅 퀴즈 및 게임 데이터를 생성하는 도우미입니다. 반드시 유효한 JSON 배열만 출력하고 다른 설명은 붙이지 마세요."
+            },
+            {
+                "role": "user",
+                "content": prompt
+            }
+        ],
+        "temperature": 0.85,
+        "maxTokens": 4096
     }
+
     req = urllib.request.Request(
-        url,
+        CLOVA_API_URL,
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"}
+        headers={
+            "Authorization": f"Bearer {CLOVA_API_KEY}",
+            "Content-Type": "application/json; charset=utf-8"
+        },
+        method="POST"
     )
-    with urllib.request.urlopen(req, timeout=60) as resp:
+
+    with urllib.request.urlopen(req, timeout=90) as resp:
         body = json.loads(resp.read().decode("utf-8"))
-        return body["candidates"][0]["content"]["parts"][0]["text"]
+
+    # 응답 구조 대응 (result.message.content / choices[0].message.content)
+    if isinstance(body, dict):
+        if "result" in body and isinstance(body["result"], dict):
+            msg = body["result"].get("message") or {}
+            if "content" in msg:
+                return str(msg["content"])
+        if "choices" in body and len(body["choices"]) > 0:
+            msg = body["choices"][0].get("message") or {}
+            if "content" in msg:
+                return str(msg["content"])
+
+    raise RuntimeError(f"예상하지 못한 클로바 응답 구조: {body}")
+
 
 def update_chosung():
     items = load_json(CHOSUNG_FILE)
@@ -82,12 +135,14 @@ def update_chosung():
   {{"category": "영화", "answer": "범죄도시", "hint": "마동석 주연의 통쾌한 형사 액션 영화"}}
 ]
 """
-    raw = call_gemini(prompt)
-    generated = json.loads(raw)
+    raw = call_clova(prompt)
+    generated = extract_json_array(raw)
 
     next_id = max([int(x.get("id", 0)) for x in items], default=0) + 1
     added = 0
     for row in generated:
+        if not isinstance(row, dict):
+            continue
         ans = str(row.get("answer", "")).strip()
         cat = str(row.get("category", "상식")).strip()
         hint = str(row.get("hint", "")).strip()
@@ -113,6 +168,7 @@ def update_chosung():
     save_json(CHOSUNG_FILE, items)
     print(f"[초성퀴즈] {added}개 추가 완료 (총 {len(items)}개)")
 
+
 def update_balance():
     items = load_json(BALANCE_FILE)
     if len(items) >= TARGET_COUNT:
@@ -135,12 +191,14 @@ def update_balance():
   {{"a": "평생 라면 안 먹기", "b": "평생 치킨 안 먹기"}}
 ]
 """
-    raw = call_gemini(prompt)
-    generated = json.loads(raw)
+    raw = call_clova(prompt)
+    generated = extract_json_array(raw)
 
     next_id = max([int(x.get("id", 0)) for x in items], default=0) + 1
     added = 0
     for row in generated:
+        if not isinstance(row, dict):
+            continue
         opt_a = str(row.get("a", "")).strip()
         opt_b = str(row.get("b", "")).strip()
         pair_key = f"{opt_a}|{opt_b}"
@@ -160,8 +218,9 @@ def update_balance():
     save_json(BALANCE_FILE, items)
     print(f"[밸런스게임] {added}개 추가 완료 (총 {len(items)}개)")
 
+
 if __name__ == "__main__":
-    if not API_KEY:
-        raise RuntimeError("GEMINI_API_KEY 환경변수가 설정되지 않았습니다.")
+    if not CLOVA_API_KEY:
+        raise RuntimeError("CLOVA_API_KEY 환경변수가 설정되지 않았습니다.")
     update_chosung()
     update_balance()
