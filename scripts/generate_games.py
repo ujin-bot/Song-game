@@ -17,7 +17,7 @@ MODEL_NAME = os.environ.get("CLOVA_MODEL", "HCX-005").strip()
 CHOSUNG_FILE = "chosung.json"
 BALANCE_FILE = "balance.json"
 TARGET_COUNT = 300
-BATCH_SIZE = 30
+BATCH_SIZE = 25
 
 CHO_LIST = [
     "ㄱ", "ㄲ", "ㄴ", "ㄷ", "ㄸ", "ㄹ", "ㅁ", "ㅂ", "ㅃ",
@@ -66,7 +66,7 @@ def save_json(path: str, data):
 
 
 def extract_json_array(raw_text: str):
-    cleaned = raw_text.strip()
+    cleaned = str(raw_text or "").strip()
     cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"\s*```$", "", cleaned).strip()
 
@@ -85,12 +85,20 @@ def extract_json_array(raw_text: str):
             if isinstance(parsed, list):
                 return parsed
         except Exception:
-            pass
+            # 줄바꿈 제어문자 정리 후 재시도
+            sanitized = re.sub(r"[\r\n]+", " ", candidate)
+            try:
+                parsed = json.loads(sanitized)
+                if isinstance(parsed, list):
+                    return parsed
+            except Exception:
+                pass
 
     recovered = []
     for obj_match in re.finditer(r"\{[^{}]*\}", cleaned):
+        block = re.sub(r"[\r\n]+", " ", obj_match.group(0))
         try:
-            obj = json.loads(obj_match.group(0))
+            obj = json.loads(block)
             if isinstance(obj, dict):
                 recovered.append(obj)
         except Exception:
@@ -99,7 +107,7 @@ def extract_json_array(raw_text: str):
     if recovered:
         return recovered
 
-    raise ValueError("응답에서 유효한 JSON 배열을 찾지 못했습니다.")
+    raise ValueError(f"유효한 JSON 배열을 찾지 못했습니다. 앞부분: {cleaned[:200]}")
 
 
 def call_clova(prompt: str) -> str:
@@ -115,7 +123,7 @@ def call_clova(prompt: str) -> str:
                 "content": prompt
             }
         ],
-        "temperature": 0.9
+        "temperature": 0.85
     }
 
     req = urllib.request.Request(
@@ -215,39 +223,50 @@ def update_chosung():
         return
 
     need = min(BATCH_SIZE, TARGET_COUNT - len(items))
-    recent_answers = [x["answer"] for x in items[-80:]]
+    recent_answers = [x["answer"] for x in items[-60:]]
 
     prompt = f"""
-한국 오픈채팅방 친목 모임에서 다 같이 즐길 수 있는 재미있는 초성 퀴즈 문제를 {need}개 생성해 주세요.
-- 카테고리: 영화, 드라마, 음식, 사자성어, 속담, 스포츠, 여행지, 일상상식, 유행어 중 골고루 섞기
-- 정답(answer)은 공백 제외 2~6글자의 대중적이고 명확한 한국어 단어나 표현만 사용
-- 힌트(hint)는 정답 글자를 직접 포함하지 않는 재치 있는 설명 1문장
-- 아래 최근 정답들과 겹치지 않게 새롭고 다양한 단어로 출제:
+한국 오픈채팅방 친목 모임에서 즐길 수 있는 초성 퀴즈 문제를 {need}개 생성해 주세요.
+- 카테고리: 영화, 드라마, 음식, 사자성어, 속담, 스포츠, 여행지, 일상상식 중 골고루 섞기
+- 정답(answer)은 공백 제외 2~8글자의 한글 단어나 표현만 사용 (따옴표, 괄호, 특수문자 금지)
+- 힌트(hint)는 정답 단어를 직접 쓰지 않은 짧은 설명 1문장 (큰따옴표 금지)
+- 아래 단어들과 겹치지 않게 출제:
 {json.dumps(recent_answers, ensure_ascii=False)}
 
-반드시 아래 JSON 배열 형식으로만 출력하세요:
+JSON 배열만 출력하세요:
 [
   {{"category": "영화", "answer": "범죄도시", "hint": "마동석 주연의 통쾌한 형사 액션 영화"}}
 ]
 """
     raw = call_clova(prompt)
+    print(f"[초성퀴즈 디버그] 응답 길이={len(raw)}, 앞부분={raw[:120]!r}")
     generated = extract_json_array(raw)
+    print(f"[초성퀴즈 디버그] 파싱된 항목 수={len(generated)}")
 
     next_id = len(items) + 1
     added = 0
+    skip_dup = 0
+    skip_len = 0
+    skip_char = 0
+
     for row in generated:
         if len(items) >= TARGET_COUNT:
             break
         if not isinstance(row, dict):
             continue
-        ans = str(row.get("answer", "")).strip()
+        ans = re.sub(r"[\"']", "", str(row.get("answer", "")).strip())
         cat = str(row.get("category", "상식")).strip() or "상식"
-        hint = str(row.get("hint", "")).strip() or f"{cat} 관련 단어입니다."
+        hint = str(row.get("hint", "")).replace('"', "'").strip() or f"{cat} 관련 단어입니다."
         norm_ans = normalize_text(ans)
 
-        if not norm_ans or len(norm_ans) < 2 or norm_ans in existing_answers:
+        if not norm_ans or len(norm_ans) < 2 or len(norm_ans) > 8:
+            skip_len += 1
+            continue
+        if norm_ans in existing_answers:
+            skip_dup += 1
             continue
         if not re.fullmatch(r"[가-힣0-9\s]+", ans):
+            skip_char += 1
             continue
 
         items.append({
@@ -262,7 +281,10 @@ def update_chosung():
         added += 1
 
     save_json(CHOSUNG_FILE, items)
-    print(f"[초성퀴즈] {added}개 추가 완료 (중복 제외 총 {len(items)}개)")
+    print(
+        f"[초성퀴즈] {added}개 추가 완료 (총 {len(items)}개 | "
+        f"탈락: 중복 {skip_dup}, 길이 {skip_len}, 문자 {skip_char})"
+    )
 
 
 def update_balance():
