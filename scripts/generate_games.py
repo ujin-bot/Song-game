@@ -17,7 +17,7 @@ MODEL_NAME = os.environ.get("CLOVA_MODEL", "HCX-005").strip()
 CHOSUNG_FILE = "chosung.json"
 BALANCE_FILE = "balance.json"
 TARGET_COUNT = 300
-BATCH_SIZE = 50
+BATCH_SIZE = 25
 
 CHO_LIST = [
     "ㄱ", "ㄲ", "ㄴ", "ㄷ", "ㄸ", "ㄹ", "ㅁ", "ㅂ", "ㅃ",
@@ -68,9 +68,26 @@ def extract_json_array(raw_text: str):
 
     match = re.search(r"\[[\s\S]*\]", cleaned)
     if match:
-        parsed = json.loads(match.group(0))
-        if isinstance(parsed, list):
-            return parsed
+        candidate = match.group(0)
+        try:
+            parsed = json.loads(candidate)
+            if isinstance(parsed, list):
+                return parsed
+        except Exception:
+            pass
+
+    # 전체 배열 파싱이 실패할 경우 개별 JSON 객체 단위로 복구 시도
+    recovered = []
+    for obj_match in re.finditer(r"\{[^{}]*\}", cleaned):
+        try:
+            obj = json.loads(obj_match.group(0))
+            if isinstance(obj, dict):
+                recovered.append(obj)
+        except Exception:
+            continue
+
+    if recovered:
+        return recovered
 
     raise ValueError("응답에서 유효한 JSON 배열을 찾지 못했습니다.")
 
