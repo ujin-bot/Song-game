@@ -17,7 +17,13 @@ MODEL_NAME = os.environ.get("CLOVA_MODEL", "HCX-005").strip()
 CHOSUNG_FILE = "chosung.json"
 BALANCE_FILE = "balance.json"
 TARGET_COUNT = 300
-BATCH_SIZE = 25
+
+# 초성퀴즈: 한 번에 15개씩 최대 2라운드(= 1회 실행당 최대 30개)
+CHOSUNG_PER_CALL = 15
+CHOSUNG_ROUNDS = 2
+
+# 밸런스게임: 1회 실행당 최대 30개
+BALANCE_BATCH_SIZE = 30
 
 CHO_LIST = [
     "ㄱ", "ㄲ", "ㄴ", "ㄷ", "ㄸ", "ㄹ", "ㅁ", "ㅂ", "ㅃ",
@@ -80,19 +86,13 @@ def extract_json_array(raw_text: str):
     match = re.search(r"\[[\s\S]*\]", cleaned)
     if match:
         candidate = match.group(0)
-        try:
-            parsed = json.loads(candidate)
-            if isinstance(parsed, list):
-                return parsed
-        except Exception:
-            # 줄바꿈 제어문자 정리 후 재시도
-            sanitized = re.sub(r"[\r\n]+", " ", candidate)
+        for text_try in (candidate, re.sub(r"[\r\n]+", " ", candidate)):
             try:
-                parsed = json.loads(sanitized)
+                parsed = json.loads(text_try)
                 if isinstance(parsed, list):
                     return parsed
             except Exception:
-                pass
+                continue
 
     recovered = []
     for obj_match in re.finditer(r"\{[^{}]*\}", cleaned):
@@ -123,7 +123,7 @@ def call_clova(prompt: str) -> str:
                 "content": prompt
             }
         ],
-        "temperature": 0.85
+        "temperature": 0.9
     }
 
     req = urllib.request.Request(
@@ -167,14 +167,14 @@ def deduplicate_chosung_items(raw_items):
     for row in raw_items:
         if not isinstance(row, dict):
             continue
-        ans = str(row.get("answer", "")).strip()
+        ans = re.sub(r"[\"']", "", str(row.get("answer", "")).strip())
         norm_ans = normalize_text(ans)
-        if not norm_ans or len(norm_ans) < 2 or norm_ans in seen:
+        if not norm_ans or len(norm_ans) < 2 or len(norm_ans) > 8 or norm_ans in seen:
             continue
         if not re.fullmatch(r"[가-힣0-9\s]+", ans):
             continue
         cat = str(row.get("category", "상식")).strip() or "상식"
-        hint = str(row.get("hint", "")).strip() or f"{cat} 관련 단어입니다."
+        hint = str(row.get("hint", "")).replace('"', "'").strip() or f"{cat} 관련 단어"
         cleaned.append({
             "id": next_id,
             "category": cat,
@@ -222,69 +222,64 @@ def update_chosung():
         print(f"[초성퀴즈] 이미 목표 개수({len(items[:TARGET_COUNT])}/{TARGET_COUNT})를 달성했습니다.")
         return
 
-    need = min(BATCH_SIZE, TARGET_COUNT - len(items))
-    recent_answers = [x["answer"] for x in items[-60:]]
-
-    prompt = f"""
-한국 오픈채팅방 친목 모임에서 즐길 수 있는 초성 퀴즈 문제를 {need}개 생성해 주세요.
-- 카테고리: 영화, 드라마, 음식, 사자성어, 속담, 스포츠, 여행지, 일상상식 중 골고루 섞기
-- 정답(answer)은 공백 제외 2~8글자의 한글 단어나 표현만 사용 (따옴표, 괄호, 특수문자 금지)
-- 힌트(hint)는 정답 단어를 직접 쓰지 않은 짧은 설명 1문장 (큰따옴표 금지)
-- 아래 단어들과 겹치지 않게 출제:
-{json.dumps(recent_answers, ensure_ascii=False)}
-
-JSON 배열만 출력하세요:
-[
-  {{"category": "영화", "answer": "범죄도시", "hint": "마동석 주연의 통쾌한 형사 액션 영화"}}
-]
-"""
-    raw = call_clova(prompt)
-    print(f"[초성퀴즈 디버그] 응답 길이={len(raw)}, 앞부분={raw[:120]!r}")
-    generated = extract_json_array(raw)
-    print(f"[초성퀴즈 디버그] 파싱된 항목 수={len(generated)}")
-
-    next_id = len(items) + 1
-    added = 0
-    skip_dup = 0
-    skip_len = 0
-    skip_char = 0
-
-    for row in generated:
+    total_added = 0
+    for r in range(CHOSUNG_ROUNDS):
         if len(items) >= TARGET_COUNT:
             break
-        if not isinstance(row, dict):
-            continue
-        ans = re.sub(r"[\"']", "", str(row.get("answer", "")).strip())
-        cat = str(row.get("category", "상식")).strip() or "상식"
-        hint = str(row.get("hint", "")).replace('"', "'").strip() or f"{cat} 관련 단어입니다."
-        norm_ans = normalize_text(ans)
+        need = min(CHOSUNG_PER_CALL, TARGET_COUNT - len(items))
+        recent_answers = [x["answer"] for x in items[-50:]]
 
-        if not norm_ans or len(norm_ans) < 2 or len(norm_ans) > 8:
-            skip_len += 1
-            continue
-        if norm_ans in existing_answers:
-            skip_dup += 1
-            continue
-        if not re.fullmatch(r"[가-힣0-9\s]+", ans):
-            skip_char += 1
-            continue
+        prompt = f"""
+한국 오픈채팅 퀴즈용 초성 문제를 {need}개 만드세요.
+- 주제: 영화, 드라마, 음식, 사자성어, 속담, 스포츠, 여행지, 일상상식, 유행어, 캐릭터 중 골고루
+- answer: 공백 제외 2~7글자 한글 단어/표현 (따옴표·특수문자 금지)
+- hint: 정답 글자를 쓰지 않은 15자 이내 짧은 단서
+- 아래 단어와 겹치지 않게 새롭고 다양한 단어로만 작성:
+{json.dumps(recent_answers, ensure_ascii=False)}
 
-        items.append({
-            "id": next_id,
-            "category": cat,
-            "cho": get_chosung(ans),
-            "answer": ans,
-            "hint": hint
-        })
-        existing_answers.add(norm_ans)
-        next_id += 1
-        added += 1
+JSON 배열만 출력:
+[
+  {{"category": "음식", "answer": "떡볶이", "hint": "매콤달콤 국민 분식"}}
+]
+"""
+        raw = call_clova(prompt)
+        generated = extract_json_array(raw)
+
+        next_id = len(items) + 1
+        round_added = 0
+        for row in generated:
+            if len(items) >= TARGET_COUNT:
+                break
+            if not isinstance(row, dict):
+                continue
+            ans = re.sub(r"[\"']", "", str(row.get("answer", "")).strip())
+            cat = str(row.get("category", "상식")).strip() or "상식"
+            hint = str(row.get("hint", "")).replace('"', "'").strip() or f"{cat} 관련 단어"
+            norm_ans = normalize_text(ans)
+
+            if not norm_ans or len(norm_ans) < 2 or len(norm_ans) > 8:
+                continue
+            if norm_ans in existing_answers:
+                continue
+            if not re.fullmatch(r"[가-힣0-9\s]+", ans):
+                continue
+
+            items.append({
+                "id": next_id,
+                "category": cat,
+                "cho": get_chosung(ans),
+                "answer": ans,
+                "hint": hint
+            })
+            existing_answers.add(norm_ans)
+            next_id += 1
+            round_added += 1
+            total_added += 1
+
+        print(f"[초성퀴즈 {r + 1}/{CHOSUNG_ROUNDS}회차] {round_added}개 추가 (누적 {len(items)}개)")
 
     save_json(CHOSUNG_FILE, items)
-    print(
-        f"[초성퀴즈] {added}개 추가 완료 (총 {len(items)}개 | "
-        f"탈락: 중복 {skip_dup}, 길이 {skip_len}, 문자 {skip_char})"
-    )
+    print(f"[초성퀴즈] 이번 실행 총 {total_added}개 추가 완료 (현재 총 {len(items)}개)")
 
 
 def update_balance():
@@ -296,7 +291,7 @@ def update_balance():
         print(f"[밸런스게임] 이미 목표 개수({len(items[:TARGET_COUNT])}/{TARGET_COUNT})를 달성했습니다.")
         return
 
-    need = min(BATCH_SIZE, TARGET_COUNT - len(items))
+    need = min(BALANCE_BATCH_SIZE, TARGET_COUNT - len(items))
     recent_questions = [f"{x['a']} vs {x['b']}" for x in items[-60:]]
 
     prompt = f"""
