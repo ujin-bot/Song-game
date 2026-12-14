@@ -1,13 +1,18 @@
 import json
 import os
 import re
+import urllib.error
 import urllib.request
 
 CLOVA_API_KEY = os.environ.get("CLOVA_API_KEY", "").strip()
-CLOVA_API_URL = os.environ.get(
-    "CLOVA_API_URL",
-    "https://clovastudio.stream.ntruss.com/v1/chat-completions/HCX-005"
+ENDPOINT_URL = os.environ.get(
+    "ENDPOINT_URL",
+    os.environ.get(
+        "CLOVA_API_URL",
+        "https://clovastudio.stream.ntruss.com/v1/openai/chat/completions"
+    )
 ).strip()
+MODEL_NAME = os.environ.get("CLOVA_MODEL", "HCX-005").strip()
 
 CHOSUNG_FILE = "chosung.json"
 BALANCE_FILE = "balance.json"
@@ -72,6 +77,7 @@ def extract_json_array(raw_text: str):
 
 def call_clova(prompt: str) -> str:
     payload = {
+        "model": MODEL_NAME,
         "messages": [
             {
                 "role": "system",
@@ -83,11 +89,11 @@ def call_clova(prompt: str) -> str:
             }
         ],
         "temperature": 0.85,
-        "maxTokens": 4096
+        "max_tokens": 4096
     }
 
     req = urllib.request.Request(
-        CLOVA_API_URL,
+        ENDPOINT_URL,
         data=json.dumps(payload).encode("utf-8"),
         headers={
             "Authorization": f"Bearer {CLOVA_API_KEY}",
@@ -96,17 +102,24 @@ def call_clova(prompt: str) -> str:
         method="POST"
     )
 
-    with urllib.request.urlopen(req, timeout=90) as resp:
-        body = json.loads(resp.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=90) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        err_detail = ""
+        try:
+            err_detail = e.read().decode("utf-8")
+        except Exception:
+            pass
+        raise RuntimeError(f"HTTP {e.code} {e.reason}: {err_detail}")
 
-    # 응답 구조 대응 (result.message.content / choices[0].message.content)
     if isinstance(body, dict):
-        if "result" in body and isinstance(body["result"], dict):
-            msg = body["result"].get("message") or {}
-            if "content" in msg:
-                return str(msg["content"])
         if "choices" in body and len(body["choices"]) > 0:
             msg = body["choices"][0].get("message") or {}
+            if "content" in msg:
+                return str(msg["content"])
+        if "result" in body and isinstance(body["result"], dict):
+            msg = body["result"].get("message") or {}
             if "content" in msg:
                 return str(msg["content"])
 
